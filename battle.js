@@ -17,6 +17,16 @@ const FOES = {
   jelly:  { name: '해파리', left: 1, short: '남은 카드 1장마다 장력 +1', text: '턴이 끝날 때 손에 남은 카드 1장마다 장력이 1 오릅니다. 카드를 털어내세요.' },
   puffer: { name: '복어',   left: 1, short: '카드를 3장 이상 써야 쫓아냅니다.', text: '이번 턴에 카드를 3장 이상 쓰지 않으면 다음 턴에 카드를 2장 덜 뽑습니다.' },
 };
+// 바다의 변화: 몇 턴 뒤에 무엇이 올지 미리 보여준다. 시작되면 2턴 이어진다. 지금 걸린 변화는 st.sea, 다음 변화는 b.next
+const SEA = {
+  gust:  { name: '강풍', text: '버둥치기 장력 +2', tug: 2, d: 0 },
+  lull:  { name: '무풍', text: '버둥치기 장력 −2', tug: -2, d: 0 },
+  ebb:   { name: '썰물', text: '턴 끝에 거리 +1', tug: 0, d: 1 },
+  flood: { name: '밀물', text: '턴 끝에 거리 −1', tug: 0, d: -1 },
+};
+const SEA_TURNS = 2;
+function forecast(now, wait, r) { const l = Object.keys(SEA).filter(k => k !== now); return { type: l[r() * l.length | 0], left: wait + (r() * 2 | 0) }; }
+
 // 무한모드는 여덟 마리 뒤로 물고기가 되풀이되며 조금씩 강해진다
 const fishAt = i => { const f = FISH[i < 8 ? i : (i * 5 + 3) % 8]; return { name: f[0], mood: f[1], d: i < 8 ? f[2] : Math.min(26, 18 + (i >> 2)) }; };
 const MAXD = 30, RELAX = 1;
@@ -50,6 +60,7 @@ function newFight(i, deck, gear, r, cfg) {
   const f = cfg || fishAt(i), mood = f.mood || FISH.find(x => x[0] === f.sp)[1];
   const st = { ...start({ d: f.d, t: 3, s: cfg ? cfg.snag : 0, e: 3 + (gear.includes('bar') ? 2 : 0) }, gear), guard: gear.includes('hook') };
   const b = { i: cfg ? cfg.lv : i, cfg: cfg || null, mood, name: f.name, st, draw: shuffle(deck, r), disc: [], hand: [], turn: 1, intent: null, foe: null, met: 0 };
+  if (b.i >= 1) b.next = forecast(null, 2, r); // 첫 싸움은 기본 규칙만 익히게 둔다
   b.intent = pickIntent(b, r);
   drawCards(b, handSize(gear), r);
   return b;
@@ -65,8 +76,12 @@ function useCard(b, k, r) {
   if (id === 'breath' && !b.st.over) drawCards(b, 2, r);
 }
 
-// 스킬까지 반영한 실제 행동. 낮은 자세는 버둥치기를 약하게 만든다
-const actual = (st, it) => it.type === 'tug' && st.brace ? { ...it, v: Math.max(0, it.v - 3) } : it;
+// 스킬과 바다까지 반영한 실제 행동
+function actual(st, it) {
+  let v = it.v;
+  if (it.type === 'tug') v += (st.brace ? -3 : 0) + (st.sea ? SEA[st.sea.type].tug : 0);
+  return v === it.v ? it : { ...it, v: Math.max(0, v) };
+}
 
 // 물고기 행동 뒤의 모습. 화면의 예고에도 같은 함수를 쓴다
 function foeAct(st, it) {
@@ -82,6 +97,7 @@ function foeAct(st, it) {
 // 지금 턴을 끝내면 벌어질 일. 화면 예고와 실제 진행이 같은 계산을 쓴다
 function outcome(b, st = b.st, left = b.hand.length) {
   const x = foeAct(st, b.intent), f = b.foe, now = f && f.left === 1, o = { less: 0 };
+  if (st.sea) x.d = Math.max(1, Math.min(MAXD, x.d + SEA[st.sea.type].d)); // 밀물만으로 낚이지는 않는다
   if (now && f.type === 'jelly') { x.t += left; o.sting = left; }
   if (now && f.type === 'puffer' && st.n < 3) o.less = 2;
   o.snapped = x.t > limit(x);
@@ -96,6 +112,11 @@ function endTurn(b, r) {
   o.did = actual(b.st, b.intent); o.foe = b.foe && b.foe.left === 1 ? b.foe.type : null;
   if (o.snapped || o.bitten) { x.t = 5; x.s = 0; x.d = Math.min(MAXD, x.d + 2); }
   b.st = { ...x, t: Math.max(0, x.t - RELAX), e: 3, n: 0, reeled: false, note: '', brace: Math.max(0, (x.brace || 0) - 1), tide: Math.max(0, (x.tide || 0) - 1) };
+  if (x.sea) b.st.sea = x.sea.left > 1 ? { ...x.sea, left: x.sea.left - 1 } : null;
+  if (b.next && --b.next.left < 1) {
+    o.turned = b.next.type; b.st.sea = { type: o.turned, left: SEA_TURNS };
+    b.next = forecast(o.turned, 3, r);
+  }
   b.turn++;
   b.disc.push(...b.hand); b.hand = [];
   if (b.foe && --b.foe.left < 1) b.foe = null;
@@ -105,4 +126,4 @@ function endTurn(b, r) {
   return o;
 }
 
-if (typeof module !== 'undefined') module.exports = { BASE_DECK, REWARDS, FISH, fishAt, MOODS, newFight, canUse, useCard, actual, outcome, FOES, endTurn };
+if (typeof module !== 'undefined') module.exports = { BASE_DECK, REWARDS, FISH, fishAt, MOODS, newFight, canUse, useCard, actual, outcome, FOES, SEA, endTurn };

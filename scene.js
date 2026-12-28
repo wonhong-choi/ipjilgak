@@ -3,7 +3,7 @@ const Scene = (() => {
   const cv = document.getElementById('sea'), ctx = cv.getContext('2d', { alpha: false });
   let c = ctx;
   const still = matchMedia('(prefers-reduced-motion:reduce)');
-  const T = { d: 9, t: 5, s: 0, max: 24, lim: 10, fish: '감성돔', won: false, lost: false, foe: null, home: true, big: 1 };
+  const T = { d: 9, t: 5, s: 0, max: 24, lim: 10, fish: '감성돔', won: false, lost: false, foe: null, home: true, big: 1, wind: 0 };
   const P = { d: 9, t: 5, foe: 0, up: 0 };
   // 카드를 냈을 때의 짧은 움직임. pull 당기는 힘, sway 대 끝 흔들림, sag 줄 처짐, swell 물결
   const DUR = { haul: 850, wave: 900, reel: 600 }, E = { pull: 0, sway: 0, sag: 0, swell: 0, spin: 0 };
@@ -201,7 +201,7 @@ const Scene = (() => {
     if (T.lost) c.quadraticCurveTo(tx + 10, ty + 20, tx - 3, ty + 40); else if (T.s) { c.quadraticCurveTo((tx + RX()) / 2, (ty + RY()) / 2 + sag, RX(), RY() + 3); c.lineTo(fx, my); } else c.quadraticCurveTo((tx + fx) / 2 + jit, (ty + my) / 2 + sag, fx, my); c.stroke();
     if (!T.lost) { const mx = (tx + fx) / 2, cy = (ty + my) / 2 + sag; lineFx(T.s ? f => [mix(RX(), tx, f), mix(RY(), ty, f) + Math.sin(Math.PI * f) * sag / 2] : f => [(1 - f) ** 2 * fx + 2 * f * (1 - f) * mx + f * f * tx, (1 - f) ** 2 * my + 2 * f * (1 - f) * cy + f * f * ty], fx, my, tx, ty); }
     if (T.s && !T.lost) { const r = 7 + Math.sin(t * 3); c.strokeStyle = '#d8483c'; c.lineWidth = 1.4; c.beginPath(); c.arc(RX(), RY() + 3, r, 0, 7); c.stroke(); }
-    c.strokeStyle = 'rgba(200,215,208,.2)'; c.lineWidth = .7; c.beginPath(); for (let i = 0; i < 90; i++) { const v = 250 + rnd(i) * 160, y = (rnd(i + 20) * hz + t * v) % (hz + 6), x = (rnd(i + 60) * (W + 60) - t * v * .18) % (W + 60), X = (x + W + 60) % (W + 60); c.moveTo(X, y); c.lineTo(X - 2.6, y + 13); } c.stroke();
+    c.strokeStyle = 'rgba(200,215,208,.2)'; c.lineWidth = .7; c.beginPath(); const wd = 2.6 + Math.max(0, T.wind) * 7, rn = T.wind < 0 ? 35 : 90 + T.wind * 50; for (let i = 0; i < rn; i++) { const v = 250 + rnd(i) * 160, y = (rnd(i + 20) * hz + t * v) % (hz + 6), x = (rnd(i + 60) * (W + 60) - t * v * .07 * wd) % (W + 60), X = (x + W + 60) % (W + 60); c.moveTo(X, y); c.lineTo(X - wd, y + 13); } c.stroke();
     if (flash > .02) { c.fillStyle = `rgba(170,28,22,${flash * .5})`; c.fillRect(-9, -9, W + 18, H + 18); flash *= .92; }
   }
   requestAnimationFrame(frame);

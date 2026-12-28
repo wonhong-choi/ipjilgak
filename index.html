@@ -89,6 +89,8 @@ header button{background:#ffffff14;border-radius:4px;padding:0 14px;font-weight:
 #next p{margin:0;background:#060a0ab8;border-right:2px solid #aebdb6;padding:6px 10px;font-size:14px;line-height:1.35}
 #next b{font:800 18px/1.2 'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif}
 #next .amb{border-color:#d8483c;color:#f3cfc9}
+#swell{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px;font-size:13px;line-height:1.3}
+#swell p{margin:0;padding:5px 9px;border-left:2px solid #3d4d49;background:#111b1a}#swell p.on{border-color:#dde4de;background:#1d2b29}#swell p.soon{border-color:#d8483c}#swell b{display:block;font-size:14px}
 #ten{display:flex;align-items:center;gap:10px}#ten span{font-weight:700;white-space:nowrap}
 #bar{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
 #bar i{height:20px;border-radius:1px;background:#22302d}
@@ -119,6 +121,7 @@ button.card:active{transform:translateY(3px);box-shadow:none}
 </style>
 <section id="panel">
 <div id="gear"></div>
+<div id="swell"></div>
 <div id="ten"><span id="tenT"></span><div id="bar"></div></div>
 <div id="stats"><div>거리 <span class="num" id="sd"></span></div><div>밑걸림 <span class="num" id="ss"></span></div><div>힘 <span class="num" id="se"></span></div></div>
 <p id="msg" aria-live="polite"></p>
@@ -169,6 +172,7 @@ input{display:block;width:100%;min-height:44px;font:inherit;font-size:16px;borde
 <li>매 턴 힘이 3으로 차고 카드 5장을 새로 뽑습니다. 남은 카드는 버려집니다.</li>
 <li>턴을 끝내면 물고기가 <b>예고한 행동</b>을 하고, 이어서 장력이 1 풀립니다.</li>
 <li>줄이 끊어지면 <b>여분 줄</b>이 1개 줄고, 다 쓰면 끝납니다. 시작할 때는 2개입니다.</li>
+<li><b>바다의 변화</b>는 몇 턴 뒤에 올지 미리 보여줍니다. 시작되면 2턴 동안 이어집니다. 강풍과 무풍은 버둥치기를, 썰물과 밀물은 거리를 바꿉니다.</li>
 <li>오래 끌수록 물고기가 거칠어집니다. 상어, 해파리, 복어가 갑자기 끼어들기도 합니다.</li>
 <li>낚을 때마다 카드를 얻습니다. 장비는 출조에서는 대물과 난파선에서, 무한모드에서는 두 마리마다 얻습니다.</li>
 <li><b>스킬 카드</b>는 효과가 여러 턴 이어집니다. 걸려 있는 효과는 낚시꾼 발밑에 작은 그림으로 나타나고, 그림에 마우스를 올리거나 누르면 설명이 나옵니다.</li>
@@ -271,7 +275,7 @@ let name='';const color=n=>{name=n};
 const cardH=(id,st,tag='button',a='')=>`<${tag} class="card${CARDS[id].skill?' skill':''}" ${a}><svg viewBox="0 0 100 40" aria-hidden="true">${ART[id]}</svg><b>${CARDS[id].name}</b><em aria-label="힘 ${CARDS[id].cost}">${CARDS[id].cost}</em><small>${st?cardText(st,id):CARDS[id].text}</small></${tag}>`;
 const item=(i,b,t,a='',tag='div')=>`<${tag} class="item" ${a}>${ic(i)}<b>${b}</b><span>${t}</span></${tag}>`;
 
-function show(v){view=v;drawFx(null);const h=v==='home';document.body.classList.toggle('home',h);$('top').hidden=$('panel').hidden=h;$('homeP').hidden=$('logo').hidden=!h;const mp=v==='map';$('mapV').hidden=!mp;$('scene').hidden=mp;if(mp){$('panel').hidden=true;$('menu').hidden=true}
+function show(v){view=v;Scene.set({wind:0});drawFx(null);const h=v==='home';document.body.classList.toggle('home',h);$('top').hidden=$('panel').hidden=h;$('homeP').hidden=$('logo').hidden=!h;const mp=v==='map';$('mapV').hidden=!mp;$('scene').hidden=mp;if(mp){$('panel').hidden=true;$('menu').hidden=true}
  if(!h)return;$('end').hidden=true;$('flash').textContent='';mode=0;P=S[4];hist=[{...start(P),d:5,t:5,s:0,used:[]}];color(P.fish);foes(null);go();
  const n=S.filter((_,i)=>rec[i+1]?.win).length,g=Object.keys(codex.gear).length,m=runs.main,e=runs.endless,on=r=>r&&!r.over;
  $('homeP').innerHTML=[['main','go','rod',on(m)?'출조 이어 하기':'출조 떠나기',on(m)?`${MAPS[m.map].name}, ${m.score}점`:'어장을 고르고 해도를 따라 나아가세요'],
@@ -311,7 +315,7 @@ function meters(s){$('tenT').textContent=`장력 ${s.t} / ${limit(s)}`;$('bar').
  $('sd').textContent=s.d;$('ss').textContent=s.s;$('ss').classList.toggle('bad',!!s.s);$('se').textContent=s.e;chg($('tenT'),s.t);chg($('sd'),s.d);chg($('ss'),s.s);chg($('se'),s.e)}
 
 function draw(m){const s=cur();drawFx(s.over?null:s);$('msg').textContent=m||'';meters(s);
- $('gear').hidden=$('next').hidden=$('fore').hidden=$('actB').hidden=true;$('actP').hidden=$('menu').hidden=false;$('hand').className='';
+ $('gear').hidden=$('swell').hidden=$('next').hidden=$('fore').hidden=$('actB').hidden=true;$('actP').hidden=$('menu').hidden=false;$('hand').className='';
  $('hand').innerHTML=P.hand.map((id,i)=>{const u=s.used.includes(i);return cardH(id,s,'button',`data-i="${i}" ${u||s.over||!canPlay(s,id)?'disabled':''}${u?' style="visibility:hidden"':''}`)}).join('');
  $('undo').disabled=$('reset').disabled=hist.length<2;$('hint').disabled=!!s.over;$('end').hidden=!s.over;
  if(s.over){const w=s.over==='win';
@@ -388,7 +392,7 @@ function caught(){const x={name:B.name},g=B.cfg,boss=g?.type==='boss',pt=Math.ro
  else over(`${x.name} 포획`,`${B.turn}턴 만에 낚아 ${pt}점을 얻었습니다.${extra}`,[['reward','카드 고르기']])}
 function fin(){if(B.st.over||view==='home'||run.over)return;const o=endTurn(B,rnd),lost=o.snapped||o.bitten;undoS=[];deal=true;
  if(o.foe)seen('foe',o.foe);const [n,t]=ACT[o.did.type],m=[`물고기 ${n}: ${t(o.did.v)}.`];
- if(o.sting)m.push(`해파리 때문에 장력이 ${o.sting} 더 올랐습니다.`);if(o.less)m.push('복어가 채비를 갉아 카드를 2장 덜 뽑았습니다.');
+ if(o.turned)m.push(`${SEA[o.turned].name}이 시작됐습니다.`);if(o.sting)m.push(`해파리 때문에 장력이 ${o.sting} 더 올랐습니다.`);if(o.less)m.push('복어가 채비를 갉아 카드를 2장 덜 뽑았습니다.');
  if(o.foe==='shark'&&!o.bitten)m.push('상어가 그냥 지나갔습니다.');if(o.foe==='puffer'&&!o.less)m.push('복어를 쫓아냈습니다.');
  if(lost){run.life--;m.push('새 줄로 바꿨습니다. 거리가 2 늘었습니다.');flash(o.bitten?'상어가 줄을 끊었다':'줄이 끊어졌다',1)}
  else if(B.foe&&B.foe.left===FOES[B.foe.type].left)flash({shark:'상어가 다가온다',jelly:'해파리 떼가 몰려온다',puffer:'복어 떼가 나타났다'}[B.foe.type]);
@@ -396,8 +400,11 @@ function fin(){if(B.st.over||view==='home'||run.over)return;const o=endTurn(B,rn
  keep();drawB(m.join(' '))}
 function flash(t,bad){if(bad)Scene.hit();$('flash').innerHTML='<span></span>';$('flash').firstChild.textContent=t}
 
+// 지금 걸린 바다의 변화와 다음에 올 변화. 옛 저장 데이터의 싸움에는 없다
+function swell(s){const n=B.next,x=s.sea&&SEA[s.sea.type],e=$('swell');e.hidden=!n&&!x;Scene.set({wind:x?Math.sign(x.tug):0});if(e.hidden)return;
+ e.innerHTML=`<p class="${x?'on':''}"><b>${x?`지금 ${x.name}, ${s.sea.left}턴 남음`:'지금 바다 변화 없음'}</b>${x?x.text:'평소와 같습니다'}</p>`+(n?`<p class="${n.left<2?'soon':''}"><b>${n.left<2?'다음 턴':`${n.left}턴 뒤`} ${SEA[n.type].name}</b>${SEA[n.type].text}</p>`:'')}
 function drawB(m){const s=B.st,done=!!s.over||!!run.over;drawFx(done?null:s);$('msg').textContent=m;meters(s);$('end').hidden=true;
- $('gear').hidden=$('next').hidden=$('fore').hidden=$('actB').hidden=false;$('actP').hidden=$('menu').hidden=true;
+ $('gear').hidden=$('next').hidden=$('fore').hidden=$('actB').hidden=false;$('actP').hidden=$('menu').hidden=true;swell(s);
  $('gear').innerHTML=`<span id="life">여분 줄 ${Math.max(0,run.life)}</span>`+run.gear.map(g=>`<button data-g="${g}">${ic(g)}${GEAR[g].name}</button>`).join('');
  const it=actual(s,B.intent),[n,t]=ACT[it.type],F=B.foe&&FOES[B.foe.type];
  $('next').innerHTML=`<p><b>${n}</b> ${t(it.v)}</p>`+(F?`<p class="amb"><b>${F.name}</b> ${B.foe.left>1?'다음 턴 끝에 옵니다.':'이번 턴 끝에 옵니다.'} ${F.short}</p>`:'');foes(done?null:B.foe);
