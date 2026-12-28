@@ -11,6 +11,14 @@ const MOODS = {
 };
 const FISH = [['볼락', 'dig', 8], ['노래미', 'dig', 10], ['광어', 'tug', 12], ['숭어', 'run', 13],
               ['감성돔', 'tug', 16], ['농어', 'run', 16], ['돌돔', 'dig', 19], ['부시리', 'run', 21]];
+// 미스터리 어종: 보통 물고기 대신 드물게 나타난다. 버릇은 싸우는 내내 화면에 보이고, 알고 두면 피할 수 있다
+const MYST = {
+  oar:    { name: '산갈치',    mood: 'run', text: '바다의 변화가 쉬지 않고 이어집니다.' },
+  angler: { name: '심해 아귀', mood: 'tug', text: '턴을 끝낼 때 남은 힘 1마다 장력이 1 오릅니다.' },
+  pale:   { name: '흰 돗돔',   mood: 'dig', text: '턴을 끝낼 때 장력이 2 이하면 거리가 2 멀어집니다.' },
+};
+const MYST_RATE = .14;
+const rollMyst = r => { const l = Object.keys(MYST); return r() < MYST_RATE ? l[r() * l.length | 0] : null; };
 // 복병: 무작위로 나타나지만 턴이 끝나기 전에 막을 방법이 있다. left 는 덮치기까지 남은 턴
 const FOES = {
   shark:  { name: '상어',   left: 2, short: '턴을 끝낼 때 장력 4 이상이면 줄이 끊어집니다.', text: '덮치는 턴을 끝낼 때 장력이 4 이상이면 줄을 물어 끊습니다. 3 이하로 늦추거나 그 전에 낚으세요.' },
@@ -56,11 +64,12 @@ function drawCards(b, n, r) {
 const handSize = g => 5 + (g.includes('cooler') ? 1 : 0);
 
 // cfg 를 주면 해도의 만남, 없으면 무한모드의 i번째 물고기
-function newFight(i, deck, gear, r, cfg) {
-  const f = cfg || fishAt(i), mood = f.mood || FISH.find(x => x[0] === f.sp)[1];
+// myst 를 주면 그 미스터리 어종이 대신 나온다
+function newFight(i, deck, gear, r, cfg, myst) {
+  const f = cfg || fishAt(i), M = MYST[myst], mood = M ? M.mood : f.mood || FISH.find(x => x[0] === f.sp)[1];
   const st = { ...start({ d: f.d, t: 3, s: cfg ? cfg.snag : 0, e: 3 + (gear.includes('bar') ? 2 : 0) }, gear), guard: gear.includes('hook') };
-  const b = { i: cfg ? cfg.lv : i, cfg: cfg || null, mood, name: f.name, st, draw: shuffle(deck, r), disc: [], hand: [], turn: 1, intent: null, foe: null, met: 0 };
-  if (b.i >= 1) b.next = forecast(null, 2, r); // 첫 싸움은 기본 규칙만 익히게 둔다
+  const b = { i: cfg ? cfg.lv : i, cfg: cfg || null, mood, name: M ? M.name : f.name, myst: M ? myst : null, st, draw: shuffle(deck, r), disc: [], hand: [], turn: 1, intent: null, foe: null, met: 0 };
+  if (b.i >= 1) b.next = forecast(null, 2, r); if (b.myst === 'oar') b.next = { ...forecast(null, 1, r), left: 1 }; // 첫 싸움은 기본 규칙만 익히게 둔다
   b.intent = pickIntent(b, r);
   drawCards(b, handSize(gear), r);
   return b;
@@ -100,6 +109,8 @@ function outcome(b, st = b.st, left = b.hand.length) {
   if (st.sea) x.d = Math.max(1, Math.min(MAXD, x.d + SEA[st.sea.type].d)); // 밀물만으로 낚이지는 않는다
   if (now && f.type === 'jelly') { x.t += left; o.sting = left; }
   if (now && f.type === 'puffer' && st.n < 3) o.less = 2;
+  if (b.myst === 'angler') { o.lure = st.e; x.t += st.e; }
+  if (b.myst === 'pale' && st.t <= 2) { o.slip = 2; x.d = Math.min(MAXD, x.d + 2); }
   o.snapped = x.t > limit(x);
   // 상어는 물고기가 움직이기 전의 장력을 본다. 버둥치기와 겹쳐도 미리 늦춰 두면 막을 수 있다
   o.bitten = !o.snapped && !!now && f.type === 'shark' && st.t > 3;
@@ -115,7 +126,7 @@ function endTurn(b, r) {
   if (x.sea) b.st.sea = x.sea.left > 1 ? { ...x.sea, left: x.sea.left - 1 } : null;
   if (b.next && --b.next.left < 1) {
     o.turned = b.next.type; b.st.sea = { type: o.turned, left: SEA_TURNS };
-    b.next = forecast(o.turned, 3, r);
+    b.next = forecast(o.turned, 3, r); if (b.myst === 'oar') b.next.left = SEA_TURNS;
   }
   b.turn++;
   b.disc.push(...b.hand); b.hand = [];
@@ -126,4 +137,4 @@ function endTurn(b, r) {
   return o;
 }
 
-if (typeof module !== 'undefined') module.exports = { BASE_DECK, REWARDS, FISH, fishAt, MOODS, newFight, canUse, useCard, actual, outcome, FOES, SEA, endTurn };
+if (typeof module !== 'undefined') module.exports = { BASE_DECK, REWARDS, FISH, fishAt, MOODS, newFight, canUse, useCard, actual, outcome, FOES, SEA, MYST, rollMyst, endTurn };

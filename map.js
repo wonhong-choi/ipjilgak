@@ -1,3 +1,5 @@
+if (typeof module !== 'undefined') globalThis.rollMyst = require('./battle.js').rollMyst;
+
 // 어장과 해도. 줄마다 갈림길이 있고 마지막 줄에는 어장의 주인이 있다
 const MAPS = {
   cove: { name: '검은 만', hard: '쉬움', rows: 7, lv: 0, step: .8, rate: .2, foes: ['jelly', 'puffer', 'shark'], pool: ['볼락', '노래미', '광어', '숭어'],
@@ -61,7 +63,9 @@ function encounter(id, y, type, r) {
   const m = MAPS[id], base = { foes: m.foes, rate: m.rate, snag: m.snag || 0, type };
   if (type === 'boss') return { ...base, ...m.boss, big: 1.32 };
   const lv = m.lv + y * m.step + (type === 'elite' ? 1.6 : 0), sp = m.pool[Math.min(m.pool.length - 1, (y / m.rows * m.pool.length * .7 + r() * 1.7) | 0)];
-  return { ...base, lv, sp, name: (type === 'elite' ? '거대한 ' : '') + sp, d: Math.round(8 + lv * 1.6 + (type === 'elite' ? 1 : 0)), big: type === 'elite' ? 1.18 : 1 };
+  // 첫 두 줄 뒤의 보통 물고기 자리에 드물게 미스터리 어종이 나온다
+  const myst = type === 'fish' && y > 1 ? rollMyst(r) : null;
+  return { ...base, myst, lv, sp, name: (type === 'elite' ? '거대한 ' : '') + sp, d: Math.round(8 + lv * 1.6 + (type === 'elite' ? 1 : 0)), big: type === 'elite' ? 1.18 : 1 };
 }
 const nextNodes = run => { const p = run.path; return p.length ? run.chart[p.length - 1][p[p.length - 1]].to : run.chart[0].map((_, i) => i); };
 if (typeof module !== 'undefined') module.exports = { EVENTS, pickEvent, MAPS, NODE, makeChart, encounter, nextNodes };

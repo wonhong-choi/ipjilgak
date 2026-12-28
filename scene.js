@@ -28,6 +28,7 @@ const Scene = (() => {
     '감성돔': ['#0c1012', '#59646a', '#c3cbcb', .43, 106, 'bar', .3], '참돔': ['#2c0c0b', '#96483f', '#d8b3a5', .43, 108, 'dot', .32],
     '농어': ['#141c1f', '#6d7d80', '#d3dad7', .26, 126, 'dot', .25], '돌돔': ['#080b0d', '#77858a', '#bcc5c4', .45, 112, 'stripe', .25],
     '방어': ['#0b1c25', '#5f7b85', '#d5dbd6', .28, 132, 'gold', .55], '부시리': ['#0a1d25', '#587985', '#d5dcd8', .25, 142, 'gold', .6],
+    '산갈치': ['#3a1512', '#8d9ba0', '#dfe6e6', .13, 172, 'oar', .02], '심해 아귀': ['#070808', '#2b2622', '#4a413a', .62, 96, 'angler', .03], '흰 돗돔': ['#5b6260', '#b3bab6', '#e4e8e3', .4, 134, 'pale', .1],
   };
   const rnd = s => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };
   const mix = (a, b, k) => a + (b - a) * k;
@@ -141,10 +142,18 @@ const Scene = (() => {
     if (pat === 'stripe' || pat === 'bar') { c.fillStyle = pat === 'stripe' ? 'rgba(6,9,10,.86)' : 'rgba(6,9,10,.34)'; for (let i = 0; i < 6; i++) { const s = .25 + i * .125; c.beginPath(); c.ellipse(X(s), bend(s), len * .032, h * 1.1, .08, 0, 7); c.fill(); } }
     if (pat === 'spot' || pat === 'dot') for (let i = 0; i < 26; i++) { const s = .25 + rnd(i + 2) * .68; c.fillStyle = pat === 'dot' ? 'rgba(12,18,20,.5)' : `rgba(14,10,5,${.25 + rnd(i) * .3})`; c.beginPath(); c.arc(X(s), bend(s) + (rnd(i + 30) - .68) * h * 1.2, pat === 'dot' ? 1 : 1.6 + rnd(i + 8) * 3, 0, 7); c.fill(); }
     if (pat === 'gold') { c.strokeStyle = 'rgba(196,170,88,.75)'; c.lineWidth = 2.4; c.beginPath(); for (let s = .16; s <= 1; s += .06) c.lineTo(X(s), bend(s) - h * .08); c.stroke(); }
+    if (pat === 'pale') { c.strokeStyle = 'rgba(70,30,28,.7)'; c.lineWidth = 1.6; c.beginPath(); for (let i = 0; i < 6; i++) { const s = .36 + i * .08, q = bend(s) + (rnd(i + 4) - .6) * h; c.moveTo(X(s), q - 9); c.lineTo(X(s) + 8, q + 9); } c.stroke(); }
     c.fillStyle = grad(0, 0, len * .25, 0, [0, 'rgba(0,0,0,.35)'], [1, 'rgba(0,0,0,0)']); c.fillRect(-4, -h, len * .3, h * 2);
     c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 1.3; c.beginPath(); c.arc(len * .12, 0, h * .86, -.95, .95); c.stroke(); c.restore();
     c.strokeStyle = 'rgba(214,228,220,.66)'; c.lineWidth = 1; c.beginPath(); up.slice(1, 22).forEach(q => c.lineTo(q[0], q[1] + .6)); c.stroke();
     c.fillStyle = md; c.globalAlpha = .92; c.beginPath(); const fl = Math.sin(t * 4) * 4; c.moveTo(len * .29, h * .2); c.quadraticCurveTo(len * .4, h * .26, len * .47, h * .66 + fl); c.quadraticCurveTo(len * .34, h * .72, len * .28, h * .4); c.fill(); c.globalAlpha = 1;
+    if (pat === 'oar') { c.strokeStyle = '#a33a30'; c.lineWidth = 1.3; c.beginPath(); for (let i = 0; i < 6; i++) { c.moveTo(len * (.06 + i * .014), -h * .6); c.quadraticCurveTo(len * (.05 + i * .02), -h * 2.6, len * (.1 + i * .035) + Math.sin(t * 2 + i) * 4, -h * (4 - i * .35)); } for (let i = 4; i < N; i++) { c.moveTo(...up[i]); c.lineTo(up[i][0] + 4, up[i][1] - 6); } c.stroke(); }
+    if (pat === 'angler') {
+      const lx = -16 + Math.sin(t * 1.3) * 3, ly = -h * 1.25 + Math.sin(t * 1.7) * 2; c.strokeStyle = '#4a413a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(len * .2, -h * .8); c.quadraticCurveTo(len * .08, -h * 1.9, lx, ly); c.stroke();
+      glow(lx, ly, 24, '190,235,215', .6 + Math.sin(t * 3) * .15); c.fillStyle = '#eef7ee'; c.beginPath(); c.arc(lx, ly, 2.6, 0, 7); c.fill();
+      c.fillStyle = '#040505'; c.beginPath(); c.moveTo(-3, -h * .1); c.quadraticCurveTo(len * .15, h * .15, len * .2, h * .3); c.quadraticCurveTo(len * .1, h * .75, -4, h * .35); c.fill();
+      c.fillStyle = '#d9ddd4'; for (let i = 0; i < 6; i++) { const q = i * len * .03; c.beginPath(); c.moveTo(q, h * (-.03 + i * .05)); c.lineTo(q + 1.6, h * (.2 + i * .04)); c.lineTo(q + 3, h * (.01 + i * .05)); c.moveTo(q, h * (.45 + i * .02)); c.lineTo(q + 1.6, h * (.24 + i * .03)); c.lineTo(q + 3, h * (.46 + i * .02)); c.fill(); }
+    }
     const ex = len * .115, ey = -h * .24; c.fillStyle = '#0a0d0d'; c.beginPath(); c.arc(ex, ey, 4.6, 0, 7); c.fill(); c.fillStyle = '#c9c39a'; c.beginPath(); c.arc(ex, ey, 3.6, 0, 7); c.fill(); c.fillStyle = '#050606'; c.beginPath(); c.arc(ex, ey, 2.2, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(ex - 1.5, ey - 1.7, 1.2, 1.2);
     c.strokeStyle = '#050606'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-1, 2); c.quadraticCurveTo(len * .035, h * .17, len * .08, h * .14); c.stroke(); c.restore();
   }

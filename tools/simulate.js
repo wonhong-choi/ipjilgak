@@ -143,7 +143,7 @@ function sail(map, seed, mistake) {
     if (type === 'camp') { camp(run); continue; }
     if (type === 'wreck') { if (run.life > 2 && moreGear(run)) { run.life--; takeGear(run, r); } continue; }
     if (type === 'mystery') { run.ev = pickEvent(r); if (run.ev !== 'ambush') { event(run, r); continue; } type = 'fish'; }
-    const b = newFight(0, run.deck, run.gear, r, encounter(map, y, type, r));
+    const cfg = encounter(map, y, type, r), b = newFight(0, run.deck, run.gear, r, cfg, cfg.myst);
     if (!fightFish(b, run, r, bot, stat)) return stat;
     if (type === 'boss') { stat.won = true; return stat; }
     takeCard(run, r);
