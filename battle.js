@@ -13,7 +13,7 @@ const FISH = [['볼락', 'dig', 8], ['노래미', 'dig', 10], ['광어', 'tug', 
               ['감성돔', 'tug', 16], ['농어', 'run', 16], ['돌돔', 'dig', 19], ['부시리', 'run', 21]];
 // 복병: 무작위로 나타나지만 턴이 끝나기 전에 막을 방법이 있다. left 는 덮치기까지 남은 턴
 const FOES = {
-  shark:  { name: '상어',   left: 2, short: '덮칠 때 장력 4 이상이면 줄이 끊어집니다.', text: '덮칠 때 장력이 4 이상이면 줄을 물어 끊습니다. 3 이하로 늦추거나 그 전에 낚으세요.' },
+  shark:  { name: '상어',   left: 2, short: '턴을 끝낼 때 장력 4 이상이면 줄이 끊어집니다.', text: '덮치는 턴을 끝낼 때 장력이 4 이상이면 줄을 물어 끊습니다. 3 이하로 늦추거나 그 전에 낚으세요.' },
   jelly:  { name: '해파리', left: 1, short: '남은 카드 1장마다 장력 +1', text: '턴이 끝날 때 손에 남은 카드 1장마다 장력이 1 오릅니다. 카드를 털어내세요.' },
   puffer: { name: '복어',   left: 1, short: '카드를 3장 이상 써야 쫓아냅니다.', text: '이번 턴에 카드를 3장 이상 쓰지 않으면 다음 턴에 카드를 2장 덜 뽑습니다.' },
 };
@@ -81,7 +81,8 @@ function outcome(b, st = b.st, left = b.hand.length) {
   if (now && f.type === 'jelly') { x.t += left; o.sting = left; }
   if (now && f.type === 'puffer' && st.n < 3) o.less = 2;
   o.snapped = x.t > limit(x);
-  o.bitten = !o.snapped && !!now && f.type === 'shark' && x.t > 3;
+  // 상어는 물고기가 움직이기 전의 장력을 본다. 버둥치기와 겹쳐도 미리 늦춰 두면 막을 수 있다
+  o.bitten = !o.snapped && !!now && f.type === 'shark' && st.t > 3;
   o.st = x;
   return o;
 }
