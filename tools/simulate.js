@@ -5,7 +5,7 @@
 // 싸움과 해도 규칙은 battle.js, map.js 를 그대로 불러 쓴다.
 // 출조 진행(여분 줄, 보상, 대피소, 사건)은 index.html 안에 있어 불러올 수 없다.
 // 그래서 아래 "출조 진행" 부분에 옮겨 적었다. index.html 의 choose, deed, caught, fin 을 고치면 여기도 고쳐야 한다.
-const { CARDS, GEAR, UPS, canUp, canPlay, play } = require('../engine.js');
+const { CARDS, GEAR, UPS, canUp, canCut, canPlay, play } = require('../engine.js');
 const { BASE_DECK, REWARDS, newFight, canUse, useCard, outcome, endTurn } = require('../battle.js');
 const { MAPS, EVENTS, makeChart, pickEvent, encounter, nextNodes } = require('../map.js');
 
@@ -94,6 +94,7 @@ function fightFish(b, run, r, bot, stat) {
       if (!again) break;
     }
     const o = endTurn(b, r);
+    stat.all++; if (o.fixed) { stat.fixed++; stat.by[o.fixed] = (stat.by[o.fixed] || 0) + 1; }
     if (o.snapped || o.bitten) {
       stat.lost++; stat[o.bitten ? 'shark' : o.sting ? 'jelly' : 'tug']++;
       if (--run.life < 1) return false;
@@ -114,13 +115,13 @@ function takeCard(run, r) {
 }
 function camp(run) {
   if (run.life < MAX_LIFE_CAMP) run.life++;
-  else { const c = CUT_RANK.find(x => run.deck.includes(x)); if (c) run.deck.splice(run.deck.indexOf(c), 1); else run.life++; }
+  else { const c = CUT_RANK.find(x => run.deck.includes(x) && canCut(run.deck, x)); if (c) run.deck.splice(run.deck.indexOf(c), 1); else run.life++; }
 }
 function takeUp(run) { const k = byRank(canUp(run), UP_RANK); if (k) run.up[k] = (run.up[k] || 0) + 1; }
 function event(run, r) {
   if (run.ev === 'bait') { const x = r(); run.bait = x < .5 ? 'krill' : x < .75 ? 'glow' : 'rot'; }
   if (run.ev === 'forge' && canUp(run).length) { run.deck.push('rust'); takeUp(run); }
-  if (run.ev === 'shrine' && canUp(run).length && run.deck.length > 5) { const k = pickN(canUp(run), 1, r)[0]; run.deck.splice(r() * run.deck.length | 0, 1); run.up[k] = (run.up[k] || 0) + 1; }
+  if (run.ev === 'shrine' && canUp(run).length && run.deck.length > 5) { const k = pickN(canUp(run), 1, r)[0]; run.deck.splice(run.deck.indexOf(pickN(run.deck.filter(c => canCut(run.deck, c)), 1, r)[0]), 1); run.up[k] = (run.up[k] || 0) + 1; }
   if (run.ev === 'wash') { const x = r() * 3 | 0; if (x === 0 && canUp(run).length) takeUp(run); else if (x === 1) takeCard(run, r); else run.deck.push('kelp', 'kelp'); }
   if (run.ev === 'crate') { if (moreGear(run) && r() < .5) takeGear(run, r); else run.deck.push('tangle'); }
   if (run.ev === 'trade' && moreGear(run)) { run.deck.push('tangle'); takeGear(run, r); }
@@ -140,7 +141,7 @@ function chooseNode(run) {
 function sail(map, seed, mistake) {
   const r = rng(seed), bot = rng(seed ^ 0x5bd1e995); // 봇의 실수가 바다의 운을 바꾸지 않게 따로 굴린다
   const run = { map, mistake, life: 2, up: {}, bait: null, gear: [], deck: [...BASE_DECK], path: [], chart: makeChart(map, r) };
-  const stat = { won: false, row: 0, turns: 0, fish: 0, lost: 0, tug: 0, shark: 0, jelly: 0, forced: 0, hopeless: 0, stuck: 0 };
+  const stat = { won: false, row: 0, turns: 0, fish: 0, lost: 0, tug: 0, shark: 0, jelly: 0, forced: 0, hopeless: 0, stuck: 0, all: 0, fixed: 0, by: {} };
   takeGear(run, r);
   while (true) {
     const y = run.path.length, k = chooseNode(run);

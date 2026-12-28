@@ -55,6 +55,9 @@ const BAITS = {
   glow:  { name: '발광 미끼', text: '다음 보통 물고기 자리에 미스터리 어종이 나옵니다.' },
   rot:   { name: '상한 미끼', text: '다음 물고기의 거리가 2 멉니다.' },
 };
+// 감는 카드가 하나도 없으면 낚을 수 없으므로 마지막 한 장은 뺄 수 없다
+const PULLS = ['reel', 'haul'];
+const canCut = (deck, id) => !PULLS.includes(id) || deck.filter(c => PULLS.includes(c)).length > 1;
 const has = (st, g) => !!st.g && st.g.includes(g);
 const limit = st => LIMIT + (has(st, 'braid') ? 2 : 0) - (has(st, 'big') ? 1 : 0);
 // 장비와 강화로 감기에 더해지는 거리
@@ -166,4 +169,16 @@ function generate(seed, level) {
   return null;
 }
 
-if (typeof module !== 'undefined') module.exports = { CARDS, GEAR, UPS, canUp, BAITS, LIMIT, limit, cardText, canPlay, play, start, solve, generate };
+// 직접 만든 퍼즐: 거리, 장력, 밑걸림, 힘, 카드, 물고기, 도움말. 답이 있는지는 tests/ 에서 확인한다
+const PUZZLES = [
+[4,2,0,2,'reel reel slack','볼락','감기 카드로 거리를 0으로 만드세요. 장력이 10을 넘으면 줄이 끊어집니다.'],
+[2,3,1,2,'reel shake slack','노래미','바늘이 바위에 걸렸어요. 걸린 채로 감으면 물고기는 오지 않고 장력만 오릅니다.'],
+[3,6,0,2,'reel reel slack','우럭','두 번 감기에는 줄이 너무 팽팽해요. 언제 풀어줄까요?'],
+[5,7,2,3,'snap haul slack shake','도다리','줄이 팽팽할 때 튕기면 깊은 밑걸림도 한 번에 빠집니다.'],
+[4,6,1,4,'hold shake shake haul','광어'],[7,4,1,4,'wave reel drag hold shake','숭어'],
+[5,4,1,3,'haul drag wave wave shake','감성돔'],[4,3,1,4,'snap wave reel drag greed','참돔'],
+[6,7,2,2,'reel greed haul snap slack','농어'],[6,2,1,2,'wave reel shake greed snap','돌돔'],
+[9,4,1,4,'slack wave reel haul snap greed','방어'],[5,6,1,3,'drag hold shake reel slack wave','부시리']
+].map(([d,t,s,e,h,fish,tip])=>({d,t,s,e,hand:h.split(' '),fish,tip}));
+
+if (typeof module !== 'undefined') module.exports = { CARDS, GEAR, UPS, canUp, canCut, BAITS, LIMIT, limit, cardText, canPlay, play, start, solve, generate, PUZZLES };

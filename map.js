@@ -1,12 +1,13 @@
 if (typeof module !== 'undefined') globalThis.rollMyst = require('./battle.js').rollMyst;
 
+// power 는 버둥치기에 더해지는 세기, rate 는 턴마다 복병이 나타날 확률
 // 어장과 해도. 줄마다 갈림길이 있고 마지막 줄에는 어장의 주인이 있다
 const MAPS = {
-  cove: { name: '검은 만', hard: '쉬움', rows: 7, lv: 0, step: .8, rate: .2, foes: ['jelly', 'puffer', 'shark'], pool: ['볼락', '노래미', '광어', '숭어'],
+  cove: { name: '검은 만', hard: '쉬움', rows: 7, lv: 0, step: .8, power: 2, rate: .2, foes: ['jelly', 'puffer', 'shark'], pool: ['볼락', '노래미', '광어', '숭어'],
     text: '바람이 덜 드는 만. 처음이라면 여기서 시작하세요.', boss: { name: '늙은 감성돔', sp: '감성돔', mood: 'tug', lv: 6, d: 19 } },
-  reef: { name: '이빨 암초', hard: '보통', rows: 8, lv: .4, step: .75, rate: .26, snag: 1, foes: ['jelly', 'puffer', 'puffer', 'shark'], pool: ['볼락', '노래미', '감성돔', '돌돔'],
+  reef: { name: '이빨 암초', hard: '보통', rows: 8, lv: .4, step: .75, power: 5, rate: .26, snag: 1, foes: ['jelly', 'puffer', 'puffer', 'shark'], pool: ['볼락', '노래미', '감성돔', '돌돔'],
     text: '모든 물고기와 밑걸림 1인 채로 싸움을 시작합니다.', boss: { name: '외눈 돌돔', sp: '돌돔', mood: 'dig', lv: 7, d: 20 } },
-  deep: { name: '상어골', hard: '어려움', rows: 9, lv: .8, step: .74, rate: .38, foes: ['shark', 'shark', 'shark', 'jelly', 'puffer'], pool: ['숭어', '감성돔', '농어', '부시리'],
+  deep: { name: '상어골', hard: '어려움', rows: 9, lv: .8, step: .74, power: 5, rate: .6, foes: ['shark', 'shark', 'shark', 'jelly', 'puffer'], pool: ['숭어', '감성돔', '농어', '부시리'],
     text: '복병이 자주 나타나고, 대부분 상어입니다.', boss: { name: '심해의 부시리', sp: '부시리', mood: 'run', lv: 7.6, d: 23 } },
 };
 const NODE = {
@@ -65,7 +66,7 @@ function pickEvent(r) { const a = Object.entries(EVENTS); let x = r() * a.reduce
 
 // bait 가 발광 미끼면 보통 물고기 자리에 반드시 미스터리 어종이 나온다
 function encounter(id, y, type, r, bait) {
-  const m = MAPS[id], base = { foes: m.foes, rate: m.rate, snag: m.snag || 0, type };
+  const m = MAPS[id], base = { foes: m.foes, rate: m.rate, snag: m.snag || 0, power: m.power || 0, type };
   if (type === 'boss') return { ...base, ...m.boss, big: 1.32 };
   const lv = m.lv + y * m.step + (type === 'elite' ? 1.6 : 0), sp = m.pool[Math.min(m.pool.length - 1, (y / m.rows * m.pool.length * .7 + r() * 1.7) | 0)];
   // 첫 두 줄 뒤의 보통 물고기 자리에 드물게 미스터리 어종이 나온다
