@@ -18,6 +18,8 @@ const CARDS = {
   tide:  { name: '물때 읽기',   cost: 0, text: '매 턴 카드 +1장\n3턴 동안', battle: true, skill: true },
   oil:   { name: '릴 길들이기', cost: 0, text: '감기 장력 −1\n낚을 때까지', battle: true, skill: true },
   tangle:{ name: '엉킨 줄',     cost: 1, text: '아무 효과 없음', battle: true },
+  kelp:  { name: '해초 뭉치',   cost: 1, text: '쓰면 이번 싸움\n에서 사라짐', battle: true, junk: true, gone: true },
+  rust:  { name: '녹슨 바늘',   cost: 1, text: '턴 끝에 손에\n있으면 장력 +1', battle: true, junk: true },
 };
 
 // 장비: 출조 모드에서 모으는 지속 효과. 상태의 g 배열에 id로 들어간다
@@ -35,17 +37,35 @@ const GEAR = {
   hat:    { name: '행운의 모자',      text: '파도 타기가 거리를 2 더 줄입니다.' },
   big:    { name: '대물용 릴',        text: '힘껏 감기가 거리를 3 더 줄이지만, 장력 한도는 1 줄어듭니다.' },
   cooler: { name: '아이스박스',       text: '턴마다 카드를 1장 더 뽑습니다.' },
+  storm:  { name: '폭풍 릴',          text: '강풍이 부는 동안 감기 카드와 힘껏 감기가 거리를 2 더 줄입니다.' },
+  ratchet:{ name: '역회전 방지 릴',   text: '물고기가 달아나는 거리가 1 줄어듭니다.' },
   vest:   { name: '구명조끼',         text: '고르는 즉시 여분 줄이 1개 늘어납니다.' },
+};
+// 도구 강화: 3단계까지 쌓인다. 물고기마다 싸움을 시작할 때 적용된다
+const UPS = {
+  reel:  { name: '릴',   text: '물고기마다 첫 감기의 거리가 단계마다 2 더 줄어듭니다.' },
+  float: { name: '찌',   text: '싸움을 시작할 때 장력이 단계마다 1 낮습니다.' },
+  bait:  { name: '미끼', text: '싸움을 시작할 때 거리가 단계마다 1 가깝습니다.' },
+};
+const UP_MAX = 3;
+const canUp = run => Object.keys(UPS).filter(k => (run.up?.[k] || 0) < UP_MAX);
+// 다음 싸움 한 번에만 쓰는 특별한 미끼
+const BAITS = {
+  krill: { name: '크릴',      text: '다음 물고기의 거리가 3 가깝습니다.' },
+  glow:  { name: '발광 미끼', text: '다음 보통 물고기 자리에 미스터리 어종이 나옵니다.' },
+  rot:   { name: '상한 미끼', text: '다음 물고기의 거리가 2 멉니다.' },
 };
 const has = (st, g) => !!st.g && st.g.includes(g);
 const limit = st => LIMIT + (has(st, 'braid') ? 2 : 0) - (has(st, 'big') ? 1 : 0);
+// 장비와 강화로 감기에 더해지는 거리
+const extra = st => (has(st, 'storm') && st.sea?.type === 'gust' ? 2 : 0) + (st.first || 0);
 const snapAt = st => has(st, 'leader') ? 4 : 7;
 
 // 지금 장비가 반영된 카드 설명
 function cardText(st, id) {
   const less = (has(st, 'rod') && !st.reeled ? 2 : 0) + (st.oil ? 1 : 0);
-  if (id === 'reel') return `거리 −${has(st, 'spool') ? 3 : 2}\n장력 +${3 - less}`;
-  if (id === 'haul') return `거리 −${has(st, 'big') ? 8 : 5}\n장력 +${6 - less}`;
+  if (id === 'reel') return `거리 −${(has(st, 'spool') ? 3 : 2) + extra(st)}\n장력 +${3 - less}`;
+  if (id === 'haul') return `거리 −${(has(st, 'big') ? 8 : 5) + extra(st)}\n장력 +${6 - less}`;
   if (id === 'slack' && has(st, 'bait')) return '장력 −4';
   if (id === 'shake' && has(st, 'shoes')) return '밑걸림 −1';
   if (id === 'snap') return `장력 ${snapAt(st)} 이상일 때\n밑걸림 모두 해제\n장력 −3`;
@@ -69,6 +89,7 @@ function play(st, id) {
     if (x.dbl) { pull *= 2; ten *= 2; }
     if (id === 'reel' && has(st, 'spool')) pull += 1;
     if (id === 'haul' && has(st, 'big')) pull += 3;
+    pull += extra(st); if (!st.s) x.first = 0; // 헛감으면 릴 강화를 쓰지 않은 것으로 친다
     if (has(st, 'rod') && !st.reeled) ten = Math.max(0, ten - 2);
     if (st.oil) ten = Math.max(0, ten - 1);
     x.reeled = true;
@@ -145,4 +166,4 @@ function generate(seed, level) {
   return null;
 }
 
-if (typeof module !== 'undefined') module.exports = { CARDS, GEAR, LIMIT, limit, cardText, canPlay, play, start, solve, generate };
+if (typeof module !== 'undefined') module.exports = { CARDS, GEAR, UPS, canUp, BAITS, LIMIT, limit, cardText, canPlay, play, start, solve, generate };

@@ -13,15 +13,15 @@ const FISH = [['볼락', 'dig', 8], ['노래미', 'dig', 10], ['광어', 'tug', 
               ['감성돔', 'tug', 16], ['농어', 'run', 16], ['돌돔', 'dig', 19], ['부시리', 'run', 21]];
 // 미스터리 어종: 보통 물고기 대신 드물게 나타난다. 버릇은 싸우는 내내 화면에 보이고, 알고 두면 피할 수 있다
 const MYST = {
-  oar:    { name: '산갈치',    mood: 'run', text: '바다의 변화가 쉬지 않고 이어집니다.' },
-  angler: { name: '심해 아귀', mood: 'tug', text: '턴을 끝낼 때 남은 힘 1마다 장력이 1 오릅니다.' },
-  pale:   { name: '흰 돗돔',   mood: 'dig', text: '턴을 끝낼 때 장력이 2 이하면 거리가 2 멀어집니다.' },
+  oar:    { name: '산갈치',    mood: 'run', short: '바다가 쉬지 않고 변함', text: '바다의 변화가 쉬지 않고 이어집니다.' },
+  angler: { name: '심해 아귀', mood: 'tug', short: '남은 힘 1마다 장력 +1', text: '턴을 끝낼 때 남은 힘 1마다 장력이 1 오릅니다.' },
+  pale:   { name: '흰 돗돔',   mood: 'dig', short: '장력 2 이하면 거리 +2', text: '턴을 끝낼 때 장력이 2 이하면 거리가 2 멀어집니다.' },
 };
 const MYST_RATE = .14;
-const rollMyst = r => { const l = Object.keys(MYST); return r() < MYST_RATE ? l[r() * l.length | 0] : null; };
+const rollMyst = (r, rate = MYST_RATE) => { const l = Object.keys(MYST); return r() < rate ? l[r() * l.length | 0] : null; };
 // 복병: 무작위로 나타나지만 턴이 끝나기 전에 막을 방법이 있다. left 는 덮치기까지 남은 턴
 const FOES = {
-  shark:  { name: '상어',   left: 2, short: '턴을 끝낼 때 장력 4 이상이면 줄이 끊어집니다.', text: '덮치는 턴을 끝낼 때 장력이 4 이상이면 줄을 물어 끊습니다. 3 이하로 늦추거나 그 전에 낚으세요.' },
+  shark:  { name: '상어',   left: 2, short: '장력 4 이상이면 줄이 끊어집니다.', text: '덮치는 턴을 끝낼 때 장력이 4 이상이면 줄을 물어 끊습니다. 3 이하로 늦추거나 그 전에 낚으세요.' },
   jelly:  { name: '해파리', left: 1, short: '남은 카드 1장마다 장력 +1', text: '턴이 끝날 때 손에 남은 카드 1장마다 장력이 1 오릅니다. 카드를 털어내세요.' },
   puffer: { name: '복어',   left: 1, short: '카드를 3장 이상 써야 쫓아냅니다.', text: '이번 턴에 카드를 3장 이상 쓰지 않으면 다음 턴에 카드를 2장 덜 뽑습니다.' },
 };
@@ -64,10 +64,10 @@ function drawCards(b, n, r) {
 const handSize = g => 5 + (g.includes('cooler') ? 1 : 0);
 
 // cfg 를 주면 해도의 만남, 없으면 무한모드의 i번째 물고기
-// myst 를 주면 그 미스터리 어종이 대신 나온다
-function newFight(i, deck, gear, r, cfg, myst) {
+// myst 를 주면 그 미스터리 어종이 대신 나온다. up 은 도구 강화 단계, bait 는 이번 싸움에 쓰는 미끼
+function newFight(i, deck, gear, r, cfg, myst, up = {}, bait = null) {
   const f = cfg || fishAt(i), M = MYST[myst], mood = M ? M.mood : f.mood || FISH.find(x => x[0] === f.sp)[1];
-  const st = { ...start({ d: f.d, t: 3, s: cfg ? cfg.snag : 0, e: 3 + (gear.includes('bar') ? 2 : 0) }, gear), guard: gear.includes('hook') };
+  const st = { ...start({ d: Math.max(4, f.d - (up.bait || 0) - (bait === 'krill' ? 3 : bait === 'rot' ? -2 : 0)), t: 3 - (up.float || 0), s: cfg ? cfg.snag : 0, e: 3 + (gear.includes('bar') ? 2 : 0) }, gear), guard: gear.includes('hook'), first: 2 * (up.reel || 0) };
   const b = { i: cfg ? cfg.lv : i, cfg: cfg || null, mood, name: M ? M.name : f.name, myst: M ? myst : null, st, draw: shuffle(deck, r), disc: [], hand: [], turn: 1, intent: null, foe: null, met: 0 };
   if (b.i >= 1) b.next = forecast(null, 2, r); if (b.myst === 'oar') b.next = { ...forecast(null, 1, r), left: 1 }; // 첫 싸움은 기본 규칙만 익히게 둔다
   b.intent = pickIntent(b, r);
@@ -81,7 +81,7 @@ const canUse = (b, id) => canPlay(b.st, id) && play(b.st, id).over !== 'snap';
 function useCard(b, k, r) {
   const id = b.hand[k];
   b.st = play(b.st, id);
-  b.hand.splice(k, 1); b.disc.push(id);
+  b.hand.splice(k, 1); if (!CARDS[id].gone) b.disc.push(id);
   if (id === 'breath' && !b.st.over) drawCards(b, 2, r);
 }
 
@@ -89,6 +89,7 @@ function useCard(b, k, r) {
 function actual(st, it) {
   let v = it.v;
   if (it.type === 'tug') v += (st.brace ? -3 : 0) + (st.sea ? SEA[st.sea.type].tug : 0);
+  if (it.type === 'run' && st.g?.includes('ratchet')) v--;
   return v === it.v ? it : { ...it, v: Math.max(0, v) };
 }
 
@@ -104,11 +105,12 @@ function foeAct(st, it) {
 }
 
 // 지금 턴을 끝내면 벌어질 일. 화면 예고와 실제 진행이 같은 계산을 쓴다
-function outcome(b, st = b.st, left = b.hand.length) {
+function outcome(b, st = b.st, left = b.hand.length, hand = b.hand) {
   const x = foeAct(st, b.intent), f = b.foe, now = f && f.left === 1, o = { less: 0 };
   if (st.sea) x.d = Math.max(1, Math.min(MAXD, x.d + SEA[st.sea.type].d)); // 밀물만으로 낚이지는 않는다
   if (now && f.type === 'jelly') { x.t += left; o.sting = left; }
   if (now && f.type === 'puffer' && st.n < 3) o.less = 2;
+  const rust = hand.filter(c => c === 'rust').length; if (rust) { o.rust = rust; x.t += rust; }
   if (b.myst === 'angler') { o.lure = st.e; x.t += st.e; }
   if (b.myst === 'pale' && st.t <= 2) { o.slip = 2; x.d = Math.min(MAXD, x.d + 2); }
   o.snapped = x.t > limit(x);

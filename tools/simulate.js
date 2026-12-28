@@ -5,24 +5,25 @@
 // 싸움과 해도 규칙은 battle.js, map.js 를 그대로 불러 쓴다.
 // 출조 진행(여분 줄, 보상, 대피소, 사건)은 index.html 안에 있어 불러올 수 없다.
 // 그래서 아래 "출조 진행" 부분에 옮겨 적었다. index.html 의 choose, deed, caught, fin 을 고치면 여기도 고쳐야 한다.
-const { CARDS, GEAR, canPlay, play } = require('../engine.js');
+const { CARDS, GEAR, UPS, canUp, canPlay, play } = require('../engine.js');
 const { BASE_DECK, REWARDS, newFight, canUse, useCard, outcome, endTurn } = require('../battle.js');
 const { MAPS, EVENTS, makeChart, pickEvent, encounter, nextNodes } = require('../map.js');
 
 /* 봇의 취향. 앞에 있을수록 먼저 고른다 */
-const GEAR_RANK = ['rod', 'spool', 'braid', 'cooler', 'shoes', 'big', 'net', 'vest', 'sinker', 'hook', 'bait', 'leader', 'bar', 'hat'];
+const GEAR_RANK = ['rod', 'spool', 'braid', 'cooler', 'shoes', 'big', 'ratchet', 'net', 'vest', 'sinker', 'hook', 'bait', 'leader', 'bar', 'storm', 'hat'];
 const CARD_RANK = ['oil', 'haul', 'hold', 'brace', 'tide', 'breath', 'snap', 'drag', 'greed', 'wave', 'slack', 'reel'];
-const CUT_RANK = ['tangle', 'shake', 'slack', 'reel'];
+const CUT_RANK = ['tangle', 'rust', 'kelp', 'shake', 'slack', 'reel'];
+const UP_RANK = ['reel', 'bait', 'float'];
 const NODE_VALUE = { fish: 1, elite: 2, wreck: 1.5, mystery: 1.2, camp: 1.5, boss: 0 };
 const MAX_LIFE_CAMP = 3;   // 여분 줄이 이보다 적으면 대피소에서 줄을 챙긴다
 const MAX_TURNS = 200;     // 끝나지 않는 싸움을 막는 안전장치
 
 // 새 카드나 장비를 넣고 봇에 알려주지 않으면 조용히 틀린 결과가 나오므로 바로 멈춘다
-for (const [name, rank, all] of [['GEAR_RANK', GEAR_RANK, Object.keys(GEAR)], ['CARD_RANK', CARD_RANK, REWARDS]]) {
+for (const [name, rank, all] of [['GEAR_RANK', GEAR_RANK, Object.keys(GEAR)], ['CARD_RANK', CARD_RANK, REWARDS], ['UP_RANK', UP_RANK, Object.keys(UPS)]]) {
   const miss = all.filter(x => !rank.includes(x));
   if (miss.length) throw new Error(`${name} 에 없는 항목: ${miss.join(', ')}`);
 }
-for (const e of Object.keys(EVENTS)) if (!['crate', 'trade', 'whale', 'gale', 'letter', 'calm', 'ambush'].includes(e)) throw new Error(`봇이 모르는 사건: ${e}`);
+for (const e of Object.keys(EVENTS)) if (!['crate', 'trade', 'whale', 'gale', 'letter', 'calm', 'bait', 'forge', 'shrine', 'wash', 'ambush'].includes(e)) throw new Error(`봇이 모르는 사건: ${e}`);
 
 function rng(seed) {
   return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -36,10 +37,10 @@ const byRank = (list, rank) => [...list].sort((a, b) => rank.indexOf(a) - rank.i
 function plans(b) {
   const out = [], done = new Set();
   (function go(st, hand, path, extra) {
-    const key = [st.d, st.t, st.s, st.e, st.n, +st.hold, +st.dbl, +st.reeled, st.brace | 0, st.tide | 0, st.oil | 0, extra, [...hand].sort().join()].join('|');
+    const key = [st.d, st.t, st.s, st.e, st.n, +st.hold, +st.dbl, +st.reeled, st.brace | 0, st.tide | 0, st.oil | 0, st.first | 0, extra, [...hand].sort().join()].join('|');
     if (done.has(key)) return;
     done.add(key);
-    out.push({ path, st, left: hand.length + extra, breath: extra > 0 });
+    out.push({ path, st, left: hand.length + extra, hand, breath: extra > 0 });
     if (st.over) return;
     for (const id of new Set(hand)) {
       if (!canPlay(st, id)) continue;
@@ -52,7 +53,7 @@ function plans(b) {
   return out;
 }
 
-const loses = (b, p) => { if (p.st.over === 'win') return false; const o = outcome(b, p.st, p.left); return o.snapped || o.bitten; };
+const loses = (b, p) => { if (p.st.over === 'win') return false; const o = outcome(b, p.st, p.left, p.hand); return o.snapped || o.bitten; };
 
 // 어떻게 둬도 줄이 끊어지는 턴인지. 숨 고르기가 있으면 뽑을 카드에 달렸으므로 세지 않는다
 const doomed = (b, all) => all.every(p => !p.breath && loses(b, p));
@@ -60,7 +61,7 @@ const doomed = (b, all) => all.every(p => !p.breath && loses(b, p));
 // 턴이 끝난 뒤의 모습이 얼마나 좋은지. 클수록 좋다
 function value(b, p) {
   if (p.st.over === 'win') return 1000 - p.path.length;
-  const o = outcome(b, p.st, p.left), x = o.st;
+  const o = outcome(b, p.st, p.left, p.hand), x = o.st;
   if (o.snapped || o.bitten) return -100 - x.d;
   const t = Math.max(0, x.t - 1);
   return -x.d - 3 * x.s - .4 * t - .5 * Math.max(0, t - 4) ** 1.5 - 1.5 * o.less
@@ -115,7 +116,12 @@ function camp(run) {
   if (run.life < MAX_LIFE_CAMP) run.life++;
   else { const c = CUT_RANK.find(x => run.deck.includes(x)); if (c) run.deck.splice(run.deck.indexOf(c), 1); else run.life++; }
 }
+function takeUp(run) { const k = byRank(canUp(run), UP_RANK); if (k) run.up[k] = (run.up[k] || 0) + 1; }
 function event(run, r) {
+  if (run.ev === 'bait') { const x = r(); run.bait = x < .5 ? 'krill' : x < .75 ? 'glow' : 'rot'; }
+  if (run.ev === 'forge' && canUp(run).length) { run.deck.push('rust'); takeUp(run); }
+  if (run.ev === 'shrine' && canUp(run).length && run.deck.length > 5) { const k = pickN(canUp(run), 1, r)[0]; run.deck.splice(r() * run.deck.length | 0, 1); run.up[k] = (run.up[k] || 0) + 1; }
+  if (run.ev === 'wash') { const x = r() * 3 | 0; if (x === 0 && canUp(run).length) takeUp(run); else if (x === 1) takeCard(run, r); else run.deck.push('kelp', 'kelp'); }
   if (run.ev === 'crate') { if (moreGear(run) && r() < .5) takeGear(run, r); else run.deck.push('tangle'); }
   if (run.ev === 'trade' && moreGear(run)) { run.deck.push('tangle'); takeGear(run, r); }
   if (run.ev === 'whale') run.deck.push(byRank(new Set(run.deck.filter(c => CARD_RANK.includes(c))), CARD_RANK));
@@ -133,7 +139,7 @@ function chooseNode(run) {
 
 function sail(map, seed, mistake) {
   const r = rng(seed), bot = rng(seed ^ 0x5bd1e995); // 봇의 실수가 바다의 운을 바꾸지 않게 따로 굴린다
-  const run = { map, mistake, life: 2, gear: [], deck: [...BASE_DECK], path: [], chart: makeChart(map, r) };
+  const run = { map, mistake, life: 2, up: {}, bait: null, gear: [], deck: [...BASE_DECK], path: [], chart: makeChart(map, r) };
   const stat = { won: false, row: 0, turns: 0, fish: 0, lost: 0, tug: 0, shark: 0, jelly: 0, forced: 0, hopeless: 0, stuck: 0 };
   takeGear(run, r);
   while (true) {
@@ -143,10 +149,12 @@ function sail(map, seed, mistake) {
     if (type === 'camp') { camp(run); continue; }
     if (type === 'wreck') { if (run.life > 2 && moreGear(run)) { run.life--; takeGear(run, r); } continue; }
     if (type === 'mystery') { run.ev = pickEvent(r); if (run.ev !== 'ambush') { event(run, r); continue; } type = 'fish'; }
-    const cfg = encounter(map, y, type, r), b = newFight(0, run.deck, run.gear, r, cfg, cfg.myst);
+    const cfg = encounter(map, y, type, r, run.bait), b = newFight(0, run.deck, run.gear, r, cfg, cfg.myst, run.up, run.bait);
+    if (run.bait !== 'glow' || b.myst) run.bait = null;
     if (!fightFish(b, run, r, bot, stat)) return stat;
     if (type === 'boss') { stat.won = true; return stat; }
     takeCard(run, r);
+    if (b.myst) takeUp(run);
     if (type === 'elite' && moreGear(run)) takeGear(run, r);
   }
 }

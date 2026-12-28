@@ -55,16 +55,21 @@ const EVENTS = {
   gale: { w: 2, name: '돌풍', text: '순식간에 바람이 뒤집혔습니다. 무언가는 포기해야 합니다.', o: [['cutline', '줄을 끊고 버틴다', '여분 줄 1개를 잃습니다.'], ['endure', '그대로 버틴다', '엉킨 줄 카드 2장이 덱에 들어옵니다.']] },
   letter: { w: 2, name: '병 속의 편지', text: '이 어장을 먼저 다녀간 낚시꾼이 남긴 글입니다.', o: [['letter', '읽는다', '120점을 얻고, 카드 1장을 고릅니다.']] },
   calm: { w: 1, name: '잔잔한 바다', text: '거짓말처럼 바람이 멎었습니다. 채비를 손볼 시간이 생겼습니다.', o: [['life', '채비를 정비한다', '여분 줄 +1']] },
+  bait: { w: 2, name: '낡은 미끼통', text: '뚜껑이 녹슨 미끼통이 갯바위 틈에 끼어 있습니다. 무엇이 들었는지는 열어봐야 압니다.', o: [['bait', '바늘에 단다', '절반은 크릴(거리 −3), 나머지는 발광 미끼(미스터리 어종)나 상한 미끼(거리 +2)입니다. 다음 싸움에 씁니다.'], PASS] },
+  forge: { w: 2, name: '버려진 작업선', text: '주인 없는 배에 공구가 그대로 남아 있습니다. 바닥에는 녹슨 바늘이 널려 있습니다.', o: [['forge', '도구를 손본다', '릴, 찌, 미끼 가운데 하나를 1단계 강화하고, 녹슨 바늘 카드 1장을 받습니다.'], PASS] },
+  shrine: { w: 2, name: '물에 잠긴 사당', text: '썰물에만 드러나는 돌 제단입니다. 누군가 오래전부터 제물을 바쳐 왔습니다.', o: [['pray', '카드를 바친다', '덱에서 무작위 카드 1장이 사라지고, 무작위 도구가 1단계 강화됩니다.'], PASS] },
+  wash: { w: 2, name: '떠밀려 온 그물', text: '무언가 묵직하게 걸린 그물이 바위에 감겨 있습니다.', o: [['wash', '끌어올린다', '도구 강화, 카드 고르기, 해초 뭉치 카드 2장 가운데 하나가 같은 확률로 나옵니다.'], PASS] },
   ambush: { w: 3 },
 };
 function pickEvent(r) { const a = Object.entries(EVENTS); let x = r() * a.reduce((s, e) => s + e[1].w, 0); for (const [k, e] of a) if ((x -= e.w) < 0) return k; return 'crate'; }
 
-function encounter(id, y, type, r) {
+// bait 가 발광 미끼면 보통 물고기 자리에 반드시 미스터리 어종이 나온다
+function encounter(id, y, type, r, bait) {
   const m = MAPS[id], base = { foes: m.foes, rate: m.rate, snag: m.snag || 0, type };
   if (type === 'boss') return { ...base, ...m.boss, big: 1.32 };
   const lv = m.lv + y * m.step + (type === 'elite' ? 1.6 : 0), sp = m.pool[Math.min(m.pool.length - 1, (y / m.rows * m.pool.length * .7 + r() * 1.7) | 0)];
   // 첫 두 줄 뒤의 보통 물고기 자리에 드물게 미스터리 어종이 나온다
-  const myst = type === 'fish' && y > 1 ? rollMyst(r) : null;
+  const myst = type !== 'fish' ? null : bait === 'glow' ? rollMyst(r, 1) : y > 1 ? rollMyst(r) : null;
   return { ...base, myst, lv, sp, name: (type === 'elite' ? '거대한 ' : '') + sp, d: Math.round(8 + lv * 1.6 + (type === 'elite' ? 1 : 0)), big: type === 'elite' ? 1.18 : 1 };
 }
 const nextNodes = run => { const p = run.path; return p.length ? run.chart[p.length - 1][p[p.length - 1]].to : run.chart[0].map((_, i) => i); };
