@@ -159,7 +159,7 @@ const Scene = (() => {
     if (id === 'snap') { c.strokeStyle = `rgba(240,245,240,${1 - ck})`; c.lineWidth = 3 * (1 - ck) + .5; c.beginPath(); for (let i = 0; i <= 12; i++) { const [x, y] = at(i / 12); c.lineTo(x, y + (i % 12 ? Math.sin(i * 2.2 + ck * 30) * 7 * (1 - ck) : 0)); } c.stroke(); }
     if (id === 'greed') glow(82, hz - 38, 60, '190,45,35', .6 * a);
     if (id === 'breath') for (let i = 0; i < 5; i++) glow(96 + ck * (14 + i * 7), hz - 56 - ck * i * 3, 5 + ck * 9, '220,230,225', .3 * a);
-    if (id === 'hold') { c.strokeStyle = `rgba(222,232,226,${.9 * (1 - ck)})`; c.lineWidth = 1.8; c.beginPath(); c.ellipse(82, hz - 12, 12 + ck * 34, 3 + ck * 8, 0, 0, 7); c.stroke(); }
+    if (id === 'hold' || id === 'brace' || id === 'tide' || id === 'oil') { glow(82, hz - 30, 46, '190,215,205', .3 * a); c.strokeStyle = `rgba(222,232,226,${.9 * (1 - ck)})`; c.lineWidth = 1.8; c.beginPath(); c.ellipse(82, hz - 12, 12 + ck * 34, 3 + ck * 8, 0, 0, 7); c.stroke(); }
   }
   function shark(t) {
     const near = T.foe.left < 2, k = P.foe, L = near ? 250 : 150, x = mix(W + 60, near ? W * .5 : W * .66, k) + Math.sin(t * .5) * 9, y = near ? hz + (H - hz) * .5 : hz + 40, b = s => Math.sin(t * 2.2 - s * 3) * s * s * L * .05;

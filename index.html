@@ -31,6 +31,14 @@ header button{background:#ffffff14;border-radius:4px;padding:0 14px;font-weight:
 .home #scene{flex-basis:320px;min-height:290px}
 #logo{position:absolute;right:max(20px,6%);bottom:8%;text-align:right;color:#eef2ec;text-shadow:0 2px 22px #000}
 #logo h2{font-family:'Gasoek One','Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-weight:400;letter-spacing:-.01em;font-size:clamp(76px,22vw,128px);line-height:1;white-space:nowrap}#logo i{font-style:normal;color:#e2574b}
+/* 낚시꾼 발밑의 상태 그림. 수면이 장면 높이의 43%에 있다 */
+#fx{position:absolute;left:8px;top:calc(43% + 4px);display:flex;flex-wrap:wrap;width:114px}
+#fx button{position:relative;-webkit-tap-highlight-color:transparent;width:38px;height:44px;padding:0;background:none;display:grid;place-items:center}
+#fx svg{width:32px;height:32px;padding:4px;background:#060a0acc;border:1px solid #6d807a;border-radius:4px}
+#fx button:hover svg,#fx button:focus-visible svg{border-color:#dde4de}
+#fx em{position:absolute;right:0;bottom:3px;min-width:16px;height:16px;border-radius:8px;background:#dde4de;color:#0b1110;font:800 12px/16px 'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;text-align:center}
+#fxTip{position:absolute;z-index:1;left:126px;top:calc(43% + 8px);width:max-content;max-width:min(250px,calc(100% - 138px));margin:0;padding:8px 11px;background:#060a0af2;border:1px solid #6d807a;border-radius:4px;font-size:14px;line-height:1.4;pointer-events:none}
+#fxTip b{display:block;font-size:16px}
 #flash{position:absolute;inset:auto 0 16px;text-align:center;font:400 30px 'Gasoek One','Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#fff;pointer-events:none}
 #flash span{display:inline-block;text-shadow:0 2px 18px #000,0 0 4px #000;animation:pop 1.3s both}
 @keyframes pop{0%{transform:scale(1.12);opacity:0}12%{opacity:1}20%,80%{transform:none;opacity:1}100%{opacity:0}}
@@ -42,6 +50,7 @@ header button{background:#ffffff14;border-radius:4px;padding:0 14px;font-weight:
 <div id="scene">
 <canvas id="sea" role="img" aria-label="폭풍우 치는 밤, 갯바위에서 물고기와 맞서는 낚시꾼"></canvas><canvas id="veil" aria-hidden="true"></canvas>
 <div id="next"></div>
+<div id="fx" role="group" aria-label="지금 걸려 있는 효과"></div><p id="fxTip" role="tooltip" hidden></p>
 <div id="logo"><h2>입질<i>각</i></h2></div>
 <div id="flash" aria-live="assertive"></div>
 <div id="end" hidden><h2 id="endT"></h2><p id="endP"></p><div id="endB"></div></div>
@@ -93,6 +102,7 @@ header button{background:#ffffff14;border-radius:4px;padding:0 14px;font-weight:
 @media(min-width:620px){#hand{grid-template-columns:repeat(6,minmax(0,1fr))}#msg{min-height:1.45em}}
 .card{position:relative;background:linear-gradient(#1d2927,#121a19);color:var(--ink);border:1px solid #4d5f59;border-radius:5px;padding:6px 8px 7px;text-align:left;min-height:104px;display:flex;flex-direction:column;gap:2px;transition:transform .12s,border-color .12s;box-shadow:0 4px 10px #0008}
 button.card:hover:not([disabled]){border-color:#dde4de;transform:translateY(-3px)}
+.card.skill{border-color:#8fa39b;background:linear-gradient(#24403d,#121a19)}
 .card>svg{width:100%;height:34px;margin-bottom:2px}
 .deal .card{animation:deal .18s both}@keyframes deal{from{transform:translateY(40px);opacity:0}}
 button.card:active{transform:translateY(3px);box-shadow:none}
@@ -161,6 +171,7 @@ input{display:block;width:100%;min-height:44px;font:inherit;font-size:16px;borde
 <li>줄이 끊어지면 <b>여분 줄</b>이 1개 줄고, 다 쓰면 끝납니다. 시작할 때는 2개입니다.</li>
 <li>오래 끌수록 물고기가 거칠어집니다. 상어, 해파리, 복어가 갑자기 끼어들기도 합니다.</li>
 <li>낚을 때마다 카드를 얻습니다. 장비는 출조에서는 대물과 난파선에서, 무한모드에서는 두 마리마다 얻습니다.</li>
+<li><b>스킬 카드</b>는 효과가 여러 턴 이어집니다. 걸려 있는 효과는 낚시꾼 발밑에 작은 그림으로 나타나고, 그림에 마우스를 올리거나 누르면 설명이 나옵니다.</li>
 <li>빨리 낚을수록, 어려운 어장일수록 점수가 높습니다.</li></ul>
 <button class="main" data-close>닫기</button></dialog>
 <dialog id="dg"><h2 id="gT"></h2><p id="gP"></p><div id="pick"></div><div class="row"><button class="sub" id="skip">받지 않기</button><button class="sub" id="gX">메뉴로</button></div></dialog>
@@ -230,8 +241,21 @@ hold:q('M30 36V22l8-10 6 4 8-6 6 5 8-3v14l-8 10z','#a9b8b1',2.4)+q('M6 18h22M68 
 drag:q('M36 20a14 14 0 1 0 28 0 14 14 0 1 0-28 0M50 6v5M50 29v5M36 20h5M59 20h5','#a9b8b1',2.2)+q('M72 8a26 26 0 0 1 0 24l-6-3M72 32l5-6',RD,2.4),
 wave:q('M4 30q12-26 28-18 9 6 1 13-5 2-7-3M32 32q12-26 28-18 9 6 1 13-5 2-7-3M62 32q10-22 24-15 8 5 2 11',WH,2.2)+q('M2 37h96','#6d7d77'),
 greed:q('M50 38V18M50 18l-9 9M50 18l9 9M50 14V4',RD,3)+q('M14 36q14-20 24-6M86 36q-14-20-24-6','#a9b8b1',2.2),
+brace:q('M46 8a5 5 0 1 0 10 0 5 5 0 1 0-10 0M50 14l-9 9 13 4-4 10M41 23l-11 13',WH,2.6)+q('M12 37h76','#6d7d77')+q('M68 8v16M62 18l6 7 6-7',RD,2.4),
+tide:q('M42 14a10 10 0 1 0 14-9 8 8 0 0 1-14 9',WH,2.4)+q('M10 30q10-7 20 0t20 0 20 0 20 0M22 37q8-5 16 0t16 0 16 0','#a9b8b1',2.2),
+oil:q('M16 22a12 12 0 1 0 24 0 12 12 0 1 0-24 0M24 22a4 4 0 1 0 8 0 4 4 0 1 0-8 0','#a9b8b1',2.4)+q('M60 6q9 12 9 17a9 9 0 0 1-18 0q0-5 9-17z',WH,2.4),
 tangle:q('M10 30q20-34 38-10t-18 8 30-22 26 8-34 14-8-20 42 4 10 22',RD,2.2),
 breath:q('M8 14h46q10 0 10-6t-7-5M8 22h70q12 0 12 7t-8 6M8 30h36q8 0 8 5',WH,2.2)};
+// 상태 그림: 걸려 있는 효과마다 [그림, 이름, 설명, 남은 턴]
+Object.assign(ICON,{hold:q('M18 50V28l10-12 8 6 8-6 6 8v18l-8 10z',WH,5),dbl:q('M12 18l16 14-16 14M34 18l16 14-16 14',WH,6),
+brace:q('M26 14a7 7 0 1 0 14 0 7 7 0 1 0-14 0M32 22L20 34l18 6-4 16M20 34L8 54',WH,5),tide:q('M22 22a14 14 0 1 0 20-14 12 12 0 0 1-20 14M6 52q9-8 18 0t18 0 16 0',WH,5),
+oil:q('M32 8q16 20 16 30a16 16 0 0 1-32 0q0-10 16-30zM26 40a7 7 0 0 0 7 7',WH,5)});
+const statuses=s=>[s.hold&&['hold','버티기','다음 감기의 장력이 오르지 않습니다.'],s.dbl&&['dbl','드랙 조이기','다음 감기의 거리와 장력이 2배가 됩니다.'],
+ s.brace&&['brace','낮은 자세','버둥치기로 오르는 장력이 3 줄어듭니다.',s.brace],s.tide&&['tide','물때 읽기','턴을 시작할 때 카드를 1장 더 뽑습니다.',s.tide],
+ s.oil&&['oil','릴 길들이기','이 물고기를 낚을 때까지 감기와 힘껏 감기의 장력이 1 덜 오릅니다.'],s.guard&&['hook','밑걸림 방지 바늘','물고기가 만드는 밑걸림을 한 번 막습니다.']].filter(Boolean);
+let fxL=[],fxOn=null;
+function drawFx(s){fxL=s?statuses(s):[];tip(null);$('fx').innerHTML=fxL.map(([i,n,t,k],j)=>`<button data-j="${j}" aria-label="${n}: ${t}${k?` ${k}턴 남음`:''}">${ic(i)}${k?`<em>${k}</em>`:''}</button>`).join('')}
+function tip(j){fxOn=j;const e=$('fxTip'),x=j===null?null:fxL[j];e.hidden=!x;if(x){const b=document.createElement('b');b.textContent=x[1];e.replaceChildren(b,x[2]+(x[3]?` ${x[3]}턴 남았습니다.`:''))}}
 const ACT={run:['달아나기',v=>`거리 +${v}`],tug:['버둥치기',v=>`장력 +${v}`],dig:['바위로 파고들기',v=>`밑걸림 +${v}`],rest:['숨 돌리기',v=>`장력 −${v}`]};
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let view='home',mode=0,lv=0,P,hist,t0,ended,run=null,B=null,undoS=[],deal=false;
@@ -244,10 +268,10 @@ const left=()=>P.hand.map((id,i)=>[id,i]).filter(([,i])=>!cur().used.includes(i)
 const key=()=>mode<12?String(mode+1):LV[lv];
 const R=()=>rec[key()]??={win:0,fail:0,undo:0,hint:0,sec:0};
 let name='';const color=n=>{name=n};
-const cardH=(id,st,tag='button',a='')=>`<${tag} class="card" ${a}><svg viewBox="0 0 100 40" aria-hidden="true">${ART[id]}</svg><b>${CARDS[id].name}</b><em aria-label="힘 ${CARDS[id].cost}">${CARDS[id].cost}</em><small>${st?cardText(st,id):CARDS[id].text}</small></${tag}>`;
+const cardH=(id,st,tag='button',a='')=>`<${tag} class="card${CARDS[id].skill?' skill':''}" ${a}><svg viewBox="0 0 100 40" aria-hidden="true">${ART[id]}</svg><b>${CARDS[id].name}</b><em aria-label="힘 ${CARDS[id].cost}">${CARDS[id].cost}</em><small>${st?cardText(st,id):CARDS[id].text}</small></${tag}>`;
 const item=(i,b,t,a='',tag='div')=>`<${tag} class="item" ${a}>${ic(i)}<b>${b}</b><span>${t}</span></${tag}>`;
 
-function show(v){view=v;const h=v==='home';document.body.classList.toggle('home',h);$('top').hidden=$('panel').hidden=h;$('homeP').hidden=$('logo').hidden=!h;const mp=v==='map';$('mapV').hidden=!mp;$('scene').hidden=mp;if(mp){$('panel').hidden=true;$('menu').hidden=true}
+function show(v){view=v;drawFx(null);const h=v==='home';document.body.classList.toggle('home',h);$('top').hidden=$('panel').hidden=h;$('homeP').hidden=$('logo').hidden=!h;const mp=v==='map';$('mapV').hidden=!mp;$('scene').hidden=mp;if(mp){$('panel').hidden=true;$('menu').hidden=true}
  if(!h)return;$('end').hidden=true;$('flash').textContent='';mode=0;P=S[4];hist=[{...start(P),d:5,t:5,s:0,used:[]}];color(P.fish);foes(null);go();
  const n=S.filter((_,i)=>rec[i+1]?.win).length,g=Object.keys(codex.gear).length,m=runs.main,e=runs.endless,on=r=>r&&!r.over;
  $('homeP').innerHTML=[['main','go','rod',on(m)?'출조 이어 하기':'출조 떠나기',on(m)?`${MAPS[m.map].name}, ${m.score}점`:'어장을 고르고 해도를 따라 나아가세요'],
@@ -268,7 +292,7 @@ function tell(a,b,id){const n=CARDS[id].name;
  if(b.note==='sank')return`${n}: 줄이 느슨해져 채비가 가라앉았습니다. 밑걸림이 1 늘었습니다.`;
  if(b.note==='rest')return`${n}: 장력이 0이 됐지만 구멍 봉돌 덕분에 힘이 1 늘었습니다.`;
  const o=[];if(id==='breath')o.push('카드 2장을 뽑았습니다');if(b.d!==a.d)o.push(`거리 ${a.d}→${b.d}`);if(b.t!==a.t)o.push(`장력 ${a.t}→${b.t}`);if(b.s!==a.s)o.push(`밑걸림 ${a.s}→${b.s}`);
- if(b.hold&&!a.hold)o.push('다음 감기는 장력이 오르지 않습니다');if(b.dbl&&!a.dbl)o.push('다음 감기는 2배로 들어갑니다');if(id==='greed')o.push(`힘 ${a.e}→${b.e}`);
+ if(b.hold&&!a.hold)o.push('다음 감기는 장력이 오르지 않습니다');if(b.dbl&&!a.dbl)o.push('다음 감기는 2배로 들어갑니다');if(id==='brace')o.push(`${b.brace}턴 동안 버둥치기 장력이 3 줄어듭니다`);if(id==='tide')o.push(`${b.tide}턴 동안 카드를 1장 더 뽑습니다`);if(id==='oil')o.push('낚을 때까지 감기 장력이 1 덜 오릅니다');if(id==='greed')o.push(`힘 ${a.e}→${b.e}`);
  return`${n}: ${o.join(', ')||'변화가 없습니다'}`}
 
 // 낸 카드가 바다 쪽으로 날아가며 사라지고, 장면에서는 카드에 맞는 움직임이 나온다
@@ -286,7 +310,7 @@ function use(i){if(mode===13)return useB(i);const a=cur(),id=P.hand[i];if(a.over
 function meters(s){$('tenT').textContent=`장력 ${s.t} / ${limit(s)}`;$('bar').innerHTML=Array.from({length:limit(s)},(_,i)=>`<i class="${i<s.t?'on':''} ${s.t>limit(s)-3?'hot':''}"></i>`).join('');
  $('sd').textContent=s.d;$('ss').textContent=s.s;$('ss').classList.toggle('bad',!!s.s);$('se').textContent=s.e;chg($('tenT'),s.t);chg($('sd'),s.d);chg($('ss'),s.s);chg($('se'),s.e)}
 
-function draw(m){const s=cur();$('msg').textContent=m||'';meters(s);
+function draw(m){const s=cur();drawFx(s.over?null:s);$('msg').textContent=m||'';meters(s);
  $('gear').hidden=$('next').hidden=$('fore').hidden=$('actB').hidden=true;$('actP').hidden=$('menu').hidden=false;$('hand').className='';
  $('hand').innerHTML=P.hand.map((id,i)=>{const u=s.used.includes(i);return cardH(id,s,'button',`data-i="${i}" ${u||s.over||!canPlay(s,id)?'disabled':''}${u?' style="visibility:hidden"':''}`)}).join('');
  $('undo').disabled=$('reset').disabled=hist.length<2;$('hint').disabled=!!s.over;$('end').hidden=!s.over;
@@ -372,11 +396,11 @@ function fin(){if(B.st.over||view==='home'||run.over)return;const o=endTurn(B,rn
  keep();drawB(m.join(' '))}
 function flash(t,bad){if(bad)Scene.hit();$('flash').innerHTML='<span></span>';$('flash').firstChild.textContent=t}
 
-function drawB(m){const s=B.st,done=!!s.over||!!run.over;$('msg').textContent=m;meters(s);$('end').hidden=true;
+function drawB(m){const s=B.st,done=!!s.over||!!run.over;drawFx(done?null:s);$('msg').textContent=m;meters(s);$('end').hidden=true;
  $('gear').hidden=$('next').hidden=$('fore').hidden=$('actB').hidden=false;$('actP').hidden=$('menu').hidden=true;
  $('gear').innerHTML=`<span id="life">여분 줄 ${Math.max(0,run.life)}</span>`+run.gear.map(g=>`<button data-g="${g}">${ic(g)}${GEAR[g].name}</button>`).join('');
- const[n,t]=ACT[B.intent.type],F=B.foe&&FOES[B.foe.type];
- $('next').innerHTML=`<p><b>${n}</b> ${t(B.intent.v)}</p>`+(F?`<p class="amb"><b>${F.name}</b> ${B.foe.left>1?'다음 턴 끝에 옵니다.':'이번 턴 끝에 옵니다.'} ${F.short}</p>`:'');foes(done?null:B.foe);
+ const it=actual(s,B.intent),[n,t]=ACT[it.type],F=B.foe&&FOES[B.foe.type];
+ $('next').innerHTML=`<p><b>${n}</b> ${t(it.v)}</p>`+(F?`<p class="amb"><b>${F.name}</b> ${B.foe.left>1?'다음 턴 끝에 옵니다.':'이번 턴 끝에 옵니다.'} ${F.short}</p>`:'');foes(done?null:B.foe);
  $('hand').className=deal?'deal':'';deal=false;
  $('hand').innerHTML=B.hand.map((id,i)=>cardH(id,s,'button',`data-i="${i}" ${done||!canUse(B,id)?'disabled':''}${!done&&canPlay(s,id)&&!canUse(B,id)?' title="장력 한도를 넘어 쓸 수 없습니다"':''}`)).join('');
  const o=outcome(B),x=o.st,bad=o.snapped||o.bitten;$('fore').className=bad?'bad':'';
@@ -417,6 +441,11 @@ function foes(x){Scene.set({foe:x?{type:x.type,left:x.left}:null})}
 
 const list=()=>{$('rec').hidden=true;$('list').innerHTML=S.map((x,i)=>`<button data-m="${i}" class="${rec[i+1]?.win?'done':''}" aria-label="${i+1}번 ${x.fish}">${i+1}</button>`).join('');$('dm').showModal()};
 $('homeP').onclick=e=>act[e.target.closest('button')?.dataset.a]?.();
+const fxAt=e=>{const b=e.target.closest('#fx button');return b?+b.dataset.j:null};
+$('fx').onpointerover=e=>{if(e.pointerType==='mouse')tip(fxAt(e))};$('fx').onpointerleave=e=>{if(e.pointerType==='mouse')tip(null)};
+$('fx').addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))tip(fxAt(e))});$('fx').addEventListener('focusout',()=>tip(null));
+let fxTouch=false;document.addEventListener('pointerdown',e=>{fxTouch=e.pointerType!=='mouse';if(fxTouch&&!e.target.closest?.('#fx'))tip(null)});
+$('fx').onclick=e=>{const j=fxAt(e);if(j!==null&&fxTouch)tip(fxOn===j?null:j)};document.addEventListener('keydown',e=>{if(e.key==='Escape')tip(null)});
 $('hand').onclick=e=>{const b=e.target.closest('.card');if(b&&!b.disabled)use(+b.dataset.i)};
 $('endB').onclick=e=>act[e.target.dataset.a]?.();
 for(const a of['undo','reset','hint'])$(a).onclick=act[a];

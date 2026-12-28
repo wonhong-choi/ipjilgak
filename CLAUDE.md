@@ -35,6 +35,9 @@
 - `<script>`로 engine, battle, map, scene 순서로 불러온다. 앞의 세 파일은 Node에서 `require`로도 쓴다.
 - 화면의 예고와 실제 진행은 `battle.js`의 `outcome()`을 함께 쓴다. 둘을 따로 계산하지 않는다.
 
+- 스킬 카드(`CARDS`의 `skill: true`)의 남은 턴은 싸움 상태의 `brace`, `tide`, `oil`에 들어간다. 여러 턴 이어지는 효과를 추가하면 `index.html`의 `statuses()`에도 넣어 낚시꾼 발밑 그림과 설명이 나오게 한다.
+- 카드별 움직임은 `Scene.act(id)`가 그린다. 새 카드를 넣으면 `ART`에 그림도 추가한다.
+
 ## 저장 데이터
 
 localStorage 키: `oneturn`(퍼즐 기록), `oneturn-runs`(진행 중인 출조와 무한모드), `oneturn-codex`(도감), `oneturn-best`(최고 기록), `oneturn-maps`(어장별 최고 점수), `oneturn-nick`(리더보드 이름).
@@ -60,9 +63,9 @@ node tools/simulate.js
 
 | 어장 | 실수 15% | 실수 없음 |
 |---|---|---|
-| 검은 만 | 71% | 92% |
-| 이빨 암초 | 49% | 80% |
-| 상어골 | 53% | 84% |
+| 검은 만 | 72% | 92% |
+| 이빨 암초 | 50% | 80% |
+| 상어골 | 54% | 82% |
 
 ## 현재 상태
 

@@ -11,7 +11,7 @@ const { MAPS, EVENTS, makeChart, pickEvent, encounter, nextNodes } = require('..
 
 /* 봇의 취향. 앞에 있을수록 먼저 고른다 */
 const GEAR_RANK = ['rod', 'spool', 'braid', 'cooler', 'shoes', 'big', 'net', 'vest', 'sinker', 'hook', 'bait', 'leader', 'bar', 'hat'];
-const CARD_RANK = ['haul', 'hold', 'breath', 'snap', 'drag', 'greed', 'wave', 'slack', 'reel'];
+const CARD_RANK = ['oil', 'haul', 'hold', 'brace', 'tide', 'breath', 'snap', 'drag', 'greed', 'wave', 'slack', 'reel'];
 const CUT_RANK = ['tangle', 'shake', 'slack', 'reel'];
 const NODE_VALUE = { fish: 1, elite: 2, wreck: 1.5, mystery: 1.2, camp: 1.5, boss: 0 };
 const MAX_LIFE_CAMP = 3;   // 여분 줄이 이보다 적으면 대피소에서 줄을 챙긴다
@@ -36,7 +36,7 @@ const byRank = (list, rank) => [...list].sort((a, b) => rank.indexOf(a) - rank.i
 function plans(b) {
   const out = [], done = new Set();
   (function go(st, hand, path, extra) {
-    const key = [st.d, st.t, st.s, st.e, st.n, +st.hold, +st.dbl, +st.reeled, extra, [...hand].sort().join()].join('|');
+    const key = [st.d, st.t, st.s, st.e, st.n, +st.hold, +st.dbl, +st.reeled, st.brace | 0, st.tide | 0, st.oil | 0, extra, [...hand].sort().join()].join('|');
     if (done.has(key)) return;
     done.add(key);
     out.push({ path, st, left: hand.length + extra, breath: extra > 0 });
@@ -64,7 +64,7 @@ function value(b, p) {
   if (o.snapped || o.bitten) return -100 - x.d;
   const t = Math.max(0, x.t - 1);
   return -x.d - 3 * x.s - .4 * t - .5 * Math.max(0, t - 4) ** 1.5 - 1.5 * o.less
-    + (x.hold ? 2 : 0) + (x.dbl ? .5 : 0) + (p.breath ? 1 : 0) - .01 * p.path.length;
+    + (x.hold ? 2 : 0) + (x.dbl ? .5 : 0) + (p.breath ? 1 : 0) + 1.2 * (x.brace || 0) + .8 * (x.tide || 0) + (x.oil ? 3 : 0) - .01 * p.path.length;
 }
 
 // 실수: 그 턴에는 예고도 결과도 따지지 않고 낼 수 있는 수 가운데 아무거나 고른다
@@ -109,7 +109,7 @@ function takeGear(run, r) {
 }
 function takeCard(run, r) {
   const c = byRank(pickN(REWARDS, 3, r), CARD_RANK);
-  if (CARD_RANK.indexOf(c) < 6 || run.deck.length < 12) run.deck.push(c); // 덱이 크면 약한 카드는 받지 않는다
+  if (CARD_RANK.indexOf(c) < CARD_RANK.indexOf('greed') + 1 || run.deck.length < 12) run.deck.push(c); // 덱이 크면 약한 카드는 받지 않는다
 }
 function camp(run) {
   if (run.life < MAX_LIFE_CAMP) run.life++;

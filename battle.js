@@ -2,7 +2,7 @@
 if (typeof module !== 'undefined') Object.assign(globalThis, require('./engine.js'));
 
 const BASE_DECK = ['reel', 'reel', 'reel', 'reel', 'slack', 'slack', 'shake', 'shake', 'haul', 'hold'];
-const REWARDS = ['haul', 'slack', 'snap', 'hold', 'drag', 'wave', 'greed', 'breath', 'reel'];
+const REWARDS = ['haul', 'slack', 'snap', 'hold', 'drag', 'wave', 'greed', 'breath', 'reel', 'brace', 'tide', 'oil'];
 // 성격별 행동 비율: 달아나기, 버둥치기, 파고들기, 숨 돌리기
 const MOODS = {
   run: { name: '멀리 달아나는 성격', w: [5, 2, 1, 2] },
@@ -65,8 +65,12 @@ function useCard(b, k, r) {
   if (id === 'breath' && !b.st.over) drawCards(b, 2, r);
 }
 
+// 스킬까지 반영한 실제 행동. 낮은 자세는 버둥치기를 약하게 만든다
+const actual = (st, it) => it.type === 'tug' && st.brace ? { ...it, v: Math.max(0, it.v - 3) } : it;
+
 // 물고기 행동 뒤의 모습. 화면의 예고에도 같은 함수를 쓴다
 function foeAct(st, it) {
+  it = actual(st, it);
   const x = { ...st };
   if (it.type === 'run') x.d = Math.min(MAXD, x.d + it.v);
   if (it.type === 'tug') x.t += it.v;
@@ -89,16 +93,16 @@ function outcome(b, st = b.st, left = b.hand.length) {
 
 function endTurn(b, r) {
   const o = outcome(b), x = { ...o.st };
-  o.did = b.intent; o.foe = b.foe && b.foe.left === 1 ? b.foe.type : null;
+  o.did = actual(b.st, b.intent); o.foe = b.foe && b.foe.left === 1 ? b.foe.type : null;
   if (o.snapped || o.bitten) { x.t = 5; x.s = 0; x.d = Math.min(MAXD, x.d + 2); }
-  b.st = { ...x, t: Math.max(0, x.t - RELAX), e: 3, n: 0, reeled: false, note: '' };
+  b.st = { ...x, t: Math.max(0, x.t - RELAX), e: 3, n: 0, reeled: false, note: '', brace: Math.max(0, (x.brace || 0) - 1), tide: Math.max(0, (x.tide || 0) - 1) };
   b.turn++;
   b.disc.push(...b.hand); b.hand = [];
   if (b.foe && --b.foe.left < 1) b.foe = null;
   b.intent = pickIntent(b, r);
   ambush(b, r);
-  drawCards(b, handSize(b.st.g) - o.less, r);
+  drawCards(b, handSize(b.st.g) + (x.tide ? 1 : 0) - o.less, r);
   return o;
 }
 
-if (typeof module !== 'undefined') module.exports = { BASE_DECK, REWARDS, FISH, fishAt, MOODS, newFight, canUse, useCard, outcome, FOES, endTurn };
+if (typeof module !== 'undefined') module.exports = { BASE_DECK, REWARDS, FISH, fishAt, MOODS, newFight, canUse, useCard, actual, outcome, FOES, endTurn };

@@ -1,4 +1,5 @@
 // 규칙 엔진과 자동 풀이기. 화면과 분리되어 있어 테마만 바꿔 다시 쓸 수 있다.
+// 지속 스킬: brace 낮은 자세(남은 턴), tide 물때 읽기(남은 턴), oil 릴 길들이기(낚을 때까지). 옛 저장 데이터에는 없으므로 없으면 0 으로 본다
 // 상태: d 거리, t 장력, s 밑걸림, e 힘, hold 다음 감기 장력 0, dbl 다음 감기 2배, n 이번 턴에 쓴 카드 수
 const LIMIT = 10;
 
@@ -13,6 +14,9 @@ const CARDS = {
   wave:  { name: '파도 타기',   cost: 1, wave: true, text: '앞서 쓴 카드\n1장당 거리 −1\n장력 +1' },
   greed: { name: '욕심내기',    cost: 0, text: '힘 +2\n밑걸림 +1' },
   breath:{ name: '숨 고르기',   cost: 0, text: '카드 2장 뽑기\n장력 −1', battle: true },
+  brace: { name: '낮은 자세',   cost: 1, text: '버둥치기 −3\n2턴 동안', battle: true, skill: true },
+  tide:  { name: '물때 읽기',   cost: 0, text: '매 턴 카드 +1장\n3턴 동안', battle: true, skill: true },
+  oil:   { name: '릴 길들이기', cost: 0, text: '감기 장력 −1\n낚을 때까지', battle: true, skill: true },
   tangle:{ name: '엉킨 줄',     cost: 1, text: '아무 효과 없음', battle: true },
 };
 
@@ -39,9 +43,9 @@ const snapAt = st => has(st, 'leader') ? 4 : 7;
 
 // 지금 장비가 반영된 카드 설명
 function cardText(st, id) {
-  const first = has(st, 'rod') && !st.reeled ? 2 : 0;
-  if (id === 'reel') return `거리 −${has(st, 'spool') ? 3 : 2}\n장력 +${3 - first}`;
-  if (id === 'haul') return `거리 −${has(st, 'big') ? 8 : 5}\n장력 +${6 - first}`;
+  const less = (has(st, 'rod') && !st.reeled ? 2 : 0) + (st.oil ? 1 : 0);
+  if (id === 'reel') return `거리 −${has(st, 'spool') ? 3 : 2}\n장력 +${3 - less}`;
+  if (id === 'haul') return `거리 −${has(st, 'big') ? 8 : 5}\n장력 +${6 - less}`;
   if (id === 'slack' && has(st, 'bait')) return '장력 −4';
   if (id === 'shake' && has(st, 'shoes')) return '밑걸림 −1';
   if (id === 'snap') return `장력 ${snapAt(st)} 이상일 때\n밑걸림 모두 해제\n장력 −3`;
@@ -52,6 +56,7 @@ function cardText(st, id) {
 function canPlay(st, id) {
   if (CARDS[id].cost > st.e) return false;
   if (id === 'snap' && st.t < snapAt(st)) return false;
+  if (id === 'oil' && st.oil) return false; // 겹쳐 쓸 수 없다
   return true;
 }
 
@@ -65,6 +70,7 @@ function play(st, id) {
     if (id === 'reel' && has(st, 'spool')) pull += 1;
     if (id === 'haul' && has(st, 'big')) pull += 3;
     if (has(st, 'rod') && !st.reeled) ten = Math.max(0, ten - 2);
+    if (st.oil) ten = Math.max(0, ten - 1);
     x.reeled = true;
     if (x.hold) ten = 0;
     x.dbl = false; x.hold = false;
@@ -76,6 +82,9 @@ function play(st, id) {
   else if (id === 'drag') x.dbl = true;
   else if (id === 'greed') { x.e += 2; x.s += 1; }
   else if (id === 'breath') ten = -1;
+  else if (id === 'brace') x.brace = (st.brace || 0) + 2;
+  else if (id === 'tide') x.tide = (st.tide || 0) + 3;
+  else if (id === 'oil') x.oil = 1;
 
   if (pull && st.s > 0) { x.note = 'stuck'; pull = 0; }
   x.d = Math.max(0, x.d - pull);
