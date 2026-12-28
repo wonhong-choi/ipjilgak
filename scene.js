@@ -5,6 +5,17 @@ const Scene = (() => {
   const still = matchMedia('(prefers-reduced-motion:reduce)');
   const T = { d: 9, t: 5, s: 0, max: 24, lim: 10, fish: '감성돔', won: false, lost: false, foe: null, home: true, big: 1 };
   const P = { d: 9, t: 5, foe: 0, up: 0 };
+  // 카드를 냈을 때의 짧은 움직임. pull 당기는 힘, sway 대 끝 흔들림, sag 줄 처짐, swell 물결
+  const DUR = { haul: 850, wave: 900, reel: 600 }, E = { pull: 0, sway: 0, sag: 0, swell: 0, spin: 0 };
+  let cast = null, ck = 1;
+  function motion(now) {
+    ck = cast ? Math.max(0, (now - cast.at) / (DUR[cast.id] || 650)) : 1; if (ck >= 1) { cast = null; ck = 1; }
+    const id = cast?.id, hump = Math.sin(Math.PI * ck);
+    E.pull = id === 'haul' ? hump * .42 : id === 'reel' ? hump * .22 : id === 'snap' ? hump * -.2 : 0;
+    E.sway = id === 'shake' ? Math.sin(ck * 26) * 9 * (1 - ck) : id === 'snap' ? Math.sin(ck * 40) * 5 * (1 - ck) : 0;
+    E.sag = id === 'slack' ? hump * 26 : 0; E.swell = id === 'wave' ? hump * 1.7 : 0;
+    E.spin = id === 'haul' ? ck * 25 : id === 'reel' ? ck * 13 : 0;
+  }
   const top = document.getElementById('veil');
   let W, H, u, hz, clouds, back, rock, lit = '', flash = 0, shake = 0, last = 0;
   // 기기가 느리면 해상도를 스스로 낮춘다
@@ -48,7 +59,7 @@ const Scene = (() => {
   }
   const grad = (x0, y0, x1, y1, ...s) => { const g = c.createLinearGradient(x0, y0, x1, y1); s.forEach(([p, k]) => g.addColorStop(p, k)); return g; };
   const glow = (x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
-  const wave = (x, t, k) => Math.sin(x * .031 + t * .9 + k) * 2.6 + Math.sin(x * .073 - t * 1.4 + k * 2) * 1.5 + Math.sin(x * .17 + t * 2.1) * .6;
+  const wave = (x, t, k) => Math.sin(x * .031 + t * .9 + k) * 2.6 + Math.sin(x * .073 - t * 1.4 + k * 2) * 1.5 + Math.sin(x * .17 + t * 2.1) * .6 + Math.sin(x * .05 - t * 6) * 2.6 * E.swell;
 
   function skyBase() {
     c.fillStyle = grad(0, 0, 0, hz, [0, '#070b0c'], [.6, '#18211f'], [1, '#3a4743']); c.fillRect(0, 0, W, hz + 8);
@@ -98,15 +109,17 @@ const Scene = (() => {
   function angler(t) {
     paste(rock);
     for (let i = 0; i < 16; i++) { const p = (t * .55 + rnd(i)) % 1, x = 108 + rnd(i + 3) * 24 - p * 8, y = hz + 4 - Math.sin(p * Math.PI) * (6 + rnd(i + 6) * 17); c.fillStyle = `rgba(215,228,220,${(1 - p) * .5})`; c.fillRect(x, y, 1.4, 1.4); }
-    const k = Math.min(1.15, P.t / T.lim), x = 82 - k * 5, y = hz - 12, b = Math.sin(t * 1.3) * .5;
+    const k = Math.min(1.15, P.t / T.lim) + E.pull, x = 82 - k * 5, y = hz - 12, b = Math.sin(t * 1.3) * .5;
     c.fillStyle = '#060a0a'; c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x - 3, y - 17); c.lineTo(x + 5, y - 17); c.lineTo(x + 11, y + 1); c.lineTo(x + 5, y + 1); c.lineTo(x + 1, y - 10); c.lineTo(x + 1, y); c.fill();
     c.beginPath(); c.moveTo(x - 9, y - 12); c.quadraticCurveTo(x - 10 - k * 2, y - 32 + b, x - 3 - k * 3, y - 40 + b); c.lineTo(x + 5 - k * 3, y - 40 + b); c.quadraticCurveTo(x + 10, y - 27, x + 9, y - 12); c.fill();
     c.beginPath(); c.moveTo(x - 6 - k * 3, y - 38 + b); c.quadraticCurveTo(x - 7 - k * 3, y - 52 + b, x + 2 - k * 3, y - 52 + b); c.quadraticCurveTo(x + 9 - k * 3, y - 50 + b, x + 7 - k * 3, y - 42 + b); c.lineTo(x + 5 - k * 3, y - 37 + b); c.fill();
     c.strokeStyle = 'rgba(215,228,220,.62)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 2 - k * 3, y - 52 + b); c.quadraticCurveTo(x + 9 - k * 3, y - 50 + b, x + 7 - k * 3, y - 42 + b); c.moveTo(x + 5 - k * 3, y - 38 + b); c.quadraticCurveTo(x + 10, y - 27, x + 9, y - 13); c.stroke();
     const gx = x + 17, gy = y - 26; c.strokeStyle = '#060a0a'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + 2, y - 33); c.lineTo(x + 10, y - 24); c.lineTo(gx, gy); c.stroke();
-    const tx = 172 - k * 12, ty = hz - 74 + k * 34, n = 14; let px = gx - 9, py = gy + 7; const qx = gx + 32, qy = hz - 84 + k * 4;
+    const tx = 172 - k * 12 + E.sway, ty = hz - 74 + k * 34, n = 14; let px = gx - 9, py = gy + 7; const qx = gx + 32, qy = hz - 84 + k * 4;
     for (let i = 1; i <= n; i++) { const f = i / n, X = (1 - f) ** 2 * (gx - 9) + 2 * f * (1 - f) * qx + f * f * tx, Y = (1 - f) ** 2 * (gy + 7) + 2 * f * (1 - f) * qy + f * f * ty; c.strokeStyle = f < .25 ? '#050808' : '#77827d'; c.lineWidth = 2.8 - f * 2.1; c.beginPath(); c.moveTo(px, py); c.lineTo(X, Y); c.stroke(); px = X; py = Y; }
     c.fillStyle = '#8f9a94'; c.beginPath(); c.arc(gx + 1, gy + 4, 3, 0, 7); c.fill();
+    if (E.spin) { c.strokeStyle = '#dfe6df'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(gx + 1, gy + 4); c.lineTo(gx + 1 + Math.cos(E.spin) * 7, gy + 4 + Math.sin(E.spin) * 7); c.stroke(); }
+    if (cast?.id === 'drag') { c.strokeStyle = `rgba(226,87,75,${1 - ck})`; c.lineWidth = 1.6; c.beginPath(); c.arc(gx + 1, gy + 4, 4 + (1 - ck) * 16, 0, 7); c.stroke(); }
     return [tx, ty];
   }
   function fish(x, y, t, rot) {
@@ -134,6 +147,19 @@ const Scene = (() => {
     c.fillStyle = md; c.globalAlpha = .92; c.beginPath(); const fl = Math.sin(t * 4) * 4; c.moveTo(len * .29, h * .2); c.quadraticCurveTo(len * .4, h * .26, len * .47, h * .66 + fl); c.quadraticCurveTo(len * .34, h * .72, len * .28, h * .4); c.fill(); c.globalAlpha = 1;
     const ex = len * .115, ey = -h * .24; c.fillStyle = '#0a0d0d'; c.beginPath(); c.arc(ex, ey, 4.6, 0, 7); c.fill(); c.fillStyle = '#c9c39a'; c.beginPath(); c.arc(ex, ey, 3.6, 0, 7); c.fill(); c.fillStyle = '#050606'; c.beginPath(); c.arc(ex, ey, 2.2, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(ex - 1.5, ey - 1.7, 1.2, 1.2);
     c.strokeStyle = '#050606'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-1, 2); c.quadraticCurveTo(len * .035, h * .17, len * .08, h * .14); c.stroke(); c.restore();
+  }
+  // 줄을 타고 가는 빛과 물속 거품. 감을 때는 물고기에서 낚싯대로, 풀 때는 반대로 간다
+  function lineFx(at, fx, fy, tx, ty) {
+    const id = cast?.id; if (!id) return; const a = Math.sin(Math.PI * ck);
+    if (cast.stuck) { c.strokeStyle = `rgba(216,72,60,${1 - ck})`; c.lineWidth = 2; for (const r of [8, 18]) { c.beginPath(); c.arc(RX(), RY() + 3, r + ck * 24, 0, 7); c.stroke(); } return; }
+    if (id === 'reel' || id === 'haul' || id === 'slack' || id === 'wave') {
+      const n = id === 'haul' ? 5 : 3; for (let i = 0; i < n; i++) { const f = ck * 1.3 - i * .08; if (f <= 0 || f >= 1) continue; const [x, y] = at(id === 'slack' ? 1 - f : f); glow(x, y, id === 'haul' ? 12 : 8, '235,242,236', .85 * a); }
+    }
+    if (id === 'reel' || id === 'haul') for (let i = 0; i < (id === 'haul' ? 22 : 11); i++) { const r = rnd(i + 3) * Math.PI * 2, d = ck * (14 + rnd(i) * 34); c.fillStyle = `rgba(215,230,222,${(1 - ck) * .7})`; c.beginPath(); c.arc(fx + 10 + Math.cos(r) * d, fy + Math.sin(r) * d * .7 - ck * 10, 1 + rnd(i + 7) * 1.6, 0, 7); c.fill(); }
+    if (id === 'snap') { c.strokeStyle = `rgba(240,245,240,${1 - ck})`; c.lineWidth = 3 * (1 - ck) + .5; c.beginPath(); for (let i = 0; i <= 12; i++) { const [x, y] = at(i / 12); c.lineTo(x, y + (i % 12 ? Math.sin(i * 2.2 + ck * 30) * 7 * (1 - ck) : 0)); } c.stroke(); }
+    if (id === 'greed') glow(82, hz - 38, 60, '190,45,35', .6 * a);
+    if (id === 'breath') for (let i = 0; i < 5; i++) glow(96 + ck * (14 + i * 7), hz - 56 - ck * i * 3, 5 + ck * 9, '220,230,225', .3 * a);
+    if (id === 'hold') { c.strokeStyle = `rgba(222,232,226,${.9 * (1 - ck)})`; c.lineWidth = 1.8; c.beginPath(); c.ellipse(82, hz - 12, 12 + ck * 34, 3 + ck * 8, 0, 0, 7); c.stroke(); }
   }
   function shark(t) {
     const near = T.foe.left < 2, k = P.foe, L = near ? 250 : 150, x = mix(W + 60, near ? W * .5 : W * .66, k) + Math.sin(t * .5) * 9, y = near ? hz + (H - hz) * .5 : hz + 40, b = s => Math.sin(t * 2.2 - s * 3) * s * s * L * .05;
@@ -163,15 +189,17 @@ const Scene = (() => {
     if (gap < 400 && now - seenAt > 1200) { slow += gap > 45 ? 1 : -.5; slow = Math.max(0, slow); if (slow > 12 && q > .6) { q = Math.max(.6, q * .75); slow = 0; seenAt = now; } }
     seenAt ||= now; if (!size()) return;
     const t = now / 1000, z = still.matches ? 1 : .2; P.d += (T.d - P.d) * z; P.t += (T.t - P.t) * z; P.foe += ((T.foe ? 1 : 0) - P.foe) * (still.matches ? 1 : .045); P.up += ((T.won ? 1 : 0) - P.up) * (still.matches ? 1 : .07);
+    motion(now);
     c.setTransform(u, 0, 0, u, 0, 0); if (shake > .1) { c.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .9; }
     sky(t); water(t); bed(t);
     const k = Math.min(1, P.d / T.max), len = (SP[T.fish] || SP['감성돔'])[4] * T.big, fx = mix(mix(176, W - len * 1.12, k), 168, P.up), low = T.home ? .22 : .64, fy = mix(hz + 34 + (H - hz - 78) * k * low * 1.4, hz - 26, P.up) + Math.sin(t * 1.9) * 3;
     if (T.foe?.type === 'shark') shark(t);
     fish(T.lost ? fx + 16 : fx, Math.min(fy, H - 38), t, P.up * 1.15 + Math.sin(t * 1.4) * .035);
     if (T.foe?.type === 'jelly') jelly(t); if (T.foe?.type === 'puffer') puffer(t);
-    const [tx, ty] = angler(t), hot = T.t > T.lim - 3, sag = (1 - Math.min(1, P.t / T.lim)) * 34, jit = hot ? Math.sin(t * 60) * .7 : 0, my = Math.min(fy, H - 38) + 1;
+    const [tx, ty] = angler(t), hot = T.t > T.lim - 3, sag = (1 - Math.min(1, P.t / T.lim)) * 34 + E.sag, jit = hot ? Math.sin(t * 60) * .7 : 0, my = Math.min(fy, H - 38) + 1;
     c.strokeStyle = hot ? '#d8483c' : 'rgba(222,232,226,.8)'; c.lineWidth = hot ? 1.2 : .9; c.beginPath(); c.moveTo(tx, ty);
     if (T.lost) c.quadraticCurveTo(tx + 10, ty + 20, tx - 3, ty + 40); else if (T.s) { c.quadraticCurveTo((tx + RX()) / 2, (ty + RY()) / 2 + sag, RX(), RY() + 3); c.lineTo(fx, my); } else c.quadraticCurveTo((tx + fx) / 2 + jit, (ty + my) / 2 + sag, fx, my); c.stroke();
+    if (!T.lost) { const mx = (tx + fx) / 2, cy = (ty + my) / 2 + sag; lineFx(T.s ? f => [mix(RX(), tx, f), mix(RY(), ty, f) + Math.sin(Math.PI * f) * sag / 2] : f => [(1 - f) ** 2 * fx + 2 * f * (1 - f) * mx + f * f * tx, (1 - f) ** 2 * my + 2 * f * (1 - f) * cy + f * f * ty], fx, my, tx, ty); }
     if (T.s && !T.lost) { const r = 7 + Math.sin(t * 3); c.strokeStyle = '#d8483c'; c.lineWidth = 1.4; c.beginPath(); c.arc(RX(), RY() + 3, r, 0, 7); c.stroke(); }
     c.strokeStyle = 'rgba(200,215,208,.2)'; c.lineWidth = .7; c.beginPath(); for (let i = 0; i < 90; i++) { const v = 250 + rnd(i) * 160, y = (rnd(i + 20) * hz + t * v) % (hz + 6), x = (rnd(i + 60) * (W + 60) - t * v * .18) % (W + 60), X = (x + W + 60) % (W + 60); c.moveTo(X, y); c.lineTo(X - 2.6, y + 13); } c.stroke();
     if (flash > .02) { c.fillStyle = `rgba(170,28,22,${flash * .5})`; c.fillRect(-9, -9, W + 18, H + 18); flash *= .92; }
@@ -179,6 +207,8 @@ const Scene = (() => {
   requestAnimationFrame(frame);
   return {
     set(o) { const f = T.foe?.type, n = T.fish; Object.assign(T, o); if (T.foe?.type !== f) P.foe = 0; if (T.fish !== n) { P.d = T.max; P.up = 0; } if (still.matches) { last = 0; requestAnimationFrame(frame); } },
+    // 카드 이펙트. stuck 은 바위에 걸려 헛감은 경우
+    act(id, stuck) { if (!still.matches) { cast = { id, stuck, at: performance.now() }; if (id === 'haul') shake = Math.max(shake, 4); } },
     hit() { flash = 1; shake = still.matches ? 0 : 14; },
   };
 })();

@@ -99,6 +99,8 @@ button.card:active{transform:translateY(3px);box-shadow:none}
 .card b{font-size:18px}
 .card small{font-size:13px;line-height:1.35;white-space:pre-line}
 .card em{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:#dde4de;color:#0b1110;font:800 16px/24px 'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;text-align:center}
+.ghost{position:fixed;z-index:9;margin:0;pointer-events:none}
+#stats .num.chg,#tenT.chg{animation:chg .45s}@keyframes chg{0%,35%{color:#fff;text-shadow:0 0 14px #dde4de}}
 .card[disabled]{opacity:.45;cursor:not-allowed}.card.used{visibility:hidden}
 .card.hint{border-color:var(--red);box-shadow:0 0 0 3px #d8483c88}
 .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
@@ -269,13 +271,20 @@ function tell(a,b,id){const n=CARDS[id].name;
  if(b.hold&&!a.hold)o.push('다음 감기는 장력이 오르지 않습니다');if(b.dbl&&!a.dbl)o.push('다음 감기는 2배로 들어갑니다');if(id==='greed')o.push(`힘 ${a.e}→${b.e}`);
  return`${n}: ${o.join(', ')||'변화가 없습니다'}`}
 
+// 낸 카드가 바다 쪽으로 날아가며 사라지고, 장면에서는 카드에 맞는 움직임이 나온다
+function fxCard(i,id,b){Scene.act(id,b.note==='stuck');const e=$('hand').children[i];if(!e||!e.animate||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const r=e.getBoundingClientRect(),g=e.cloneNode(true),s=$('scene').getBoundingClientRect();g.className='card ghost';g.disabled=false;g.removeAttribute('data-i');g.inert=true;g.setAttribute('aria-hidden','true');
+ Object.assign(g.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});document.body.append(g);
+ g.animate([{transform:'none',opacity:1},{transform:'translateY(-18px) scale(1.06)',opacity:1,offset:.3},{transform:`translate(${s.left+s.width*.3-r.left-r.width/2}px,${s.top+s.height*.6-r.top-r.height/2}px) scale(.25)`,opacity:0}],{duration:380,easing:'ease-in'}).finished.catch(()=>{}).then(()=>g.remove())}
+const chg=(e,v)=>{if(e.dataset.v!==undefined&&e.dataset.v!==String(v)&&e.dataset.p===String(mode)){e.classList.remove('chg');void e.offsetWidth;e.classList.add('chg')}e.dataset.v=v;e.dataset.p=mode};
+
 function use(i){if(mode===13)return useB(i);const a=cur(),id=P.hand[i];if(a.over||a.used.includes(i)||!canPlay(a,id))return;
- const b={...play(a,id),used:[...a.used,i]};hist.push(b);
+ const b={...play(a,id),used:[...a.used,i]};hist.push(b);fxCard(i,id,b);
  if(!b.over&&!left().some(([c])=>canPlay(b,c)))b.over='out';
  draw(tell(a,b,id))}
 
 function meters(s){$('tenT').textContent=`장력 ${s.t} / ${limit(s)}`;$('bar').innerHTML=Array.from({length:limit(s)},(_,i)=>`<i class="${i<s.t?'on':''} ${s.t>limit(s)-3?'hot':''}"></i>`).join('');
- $('sd').textContent=s.d;$('ss').textContent=s.s;$('ss').className='num'+(s.s?' bad':'');$('se').textContent=s.e}
+ $('sd').textContent=s.d;$('ss').textContent=s.s;$('ss').classList.toggle('bad',!!s.s);$('se').textContent=s.e;chg($('tenT'),s.t);chg($('sd'),s.d);chg($('ss'),s.s);chg($('se'),s.e)}
 
 function draw(m){const s=cur();$('msg').textContent=m||'';meters(s);
  $('gear').hidden=$('next').hidden=$('fore').hidden=$('actB').hidden=true;$('actP').hidden=$('menu').hidden=false;$('hand').className='';
@@ -346,7 +355,7 @@ function fight(){mode=13;show('game');undoS=[];const fr=!run.B;if(fr)run.B=newFi
 
 function useB(k){const id=B.hand[k],a=B.st;if(a.over||!id||!canUse(B,id))return;
  if(id==='breath')undoS=[];else undoS.push(JSON.stringify([B.st,B.hand,B.disc]));
- useCard(B,k,rnd);if(B.st.over==='win')return caught();drawB(tell(a,B.st,id))}
+ useCard(B,k,rnd);fxCard(k,id,B.st);if(B.st.over==='win')return caught();drawB(tell(a,B.st,id))}
 function caught(){const x={name:B.name},g=B.cfg,boss=g?.type==='boss',pt=Math.round(100+B.i*20+Math.max(0,8-B.turn)*10+(boss?300:g?.type==='elite'?80:g?.type==='ambush'?50:0));run.score+=pt;seen('fish',boss?g.name:g?g.sp:x.name);undoS=[];run.B=null;run.i++;
  let extra='';if(run.kind==='endless'&&run.i%5===0){run.life++;extra=' 여분 줄도 1개 얻었습니다.'}
  if(boss){run.score+=run.life*100;run.over=true;const w=read('oneturn-maps',{});w[run.map]=Math.max(w[run.map]||0,run.score);put('oneturn-maps',w)}else{run.step='card';run.offer=null}
